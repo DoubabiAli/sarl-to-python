@@ -115,14 +115,86 @@ public final class Parser {
     // =====================================================================================
 
     /** Le token courant est USES. Doit retourner un UsesNode. */
+
     private SyntaxTree.Node parseUses() {
-        throw notImplemented("Membre 2", "uses Lifecycle");
+
+        // IA : aide à l'implémentation de uses Lifecycle
+
+        // 1. Consommer le mot-clé USES
+        Token keyword = advance();
+
+        // 2. Créer une liste pour stocker les capacités
+        List<String> capabilities = new ArrayList<>();
+
+        // 3. Lire le premier nom de capacité
+        Token first = expect(
+                Tag.ID,
+                Diagnostics.Code.SYNTAX_ERROR,
+                "nom de capacité attendu après uses"
+        );
+
+        capabilities.add(first.lexeme());
+
+        // 4. Lire les autres capacités séparées par une virgule
+        while (match(Tag.COMMA)) {
+            Token next = expect(
+                    Tag.ID,
+                    Diagnostics.Code.SYNTAX_ERROR,
+                    "nom de capacité attendu après la virgule"
+            );
+
+            capabilities.add(next.lexeme());
+        }
+
+        // 5. Construire le noeud AST
+        return new SyntaxTree.UsesNode(
+                capabilities,
+                keyword.line(),
+                keyword.column()
+        );
     }
 
     /** Le token courant est SPAWN. Doit retourner un SpawnStatement. */
     private SyntaxTree.Statement parseSpawn() {
-        throw notImplemented("Membre 2", "spawn(typeof(Agent), args...)");
-    }
+        
+            // IA : analyse de la syntaxe spawn(typeof(Agent), arguments...)
+            Token keyword = advance(); // Consomme SPAWN
+
+            expect(Tag.LPAREN, Diagnostics.Code.MALFORMED_SPAWN,
+                    "'(' attendu après spawn");
+
+            expect(Tag.TYPEOF, Diagnostics.Code.MALFORMED_SPAWN,
+                    "'typeof' attendu");
+
+            expect(Tag.LPAREN, Diagnostics.Code.MALFORMED_SPAWN,
+                    "'(' attendu après typeof");
+
+            Token agent = expect(Tag.ID, Diagnostics.Code.MALFORMED_SPAWN,
+                    "nom de l'agent attendu");
+
+            expect(Tag.RPAREN, Diagnostics.Code.MALFORMED_SPAWN,
+                    "')' attendu après le nom de l'agent");
+
+            List<SyntaxTree.Expression> arguments = new ArrayList<>();
+
+            while (match(Tag.COMMA)) {
+                arguments.add(parseExpression());
+            }
+
+            expect(Tag.RPAREN, Diagnostics.Code.MALFORMED_SPAWN,
+                    "')' attendu pour fermer spawn");
+
+            match(Tag.SEMICOLON);
+
+            return new SyntaxTree.SpawnStatement(
+                    agent.lexeme(),
+                    arguments,
+                    keyword.line(),
+                    keyword.column()
+            );
+        }
+
+
 
     // =====================================================================================
     //  MEMBRE 3 : on Initialize { ... }

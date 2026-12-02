@@ -38,7 +38,23 @@ public final class Semantic {
         checkDestroy(agent);
         // MEMBRE 2 : dans chaque corps de handler, spawn(typeof(X)) doit viser un agent déclaré
         //            (sinon UNKNOWN_AGENT_TYPE) : utiliser global.get("X")
+        // IA : vérification des spawn dans les handlers
+        for (SyntaxTree.Node member : agent.members()) {
+
+            if (member instanceof SyntaxTree.InitializeNode init) {
+                for (SyntaxTree.Statement statement : init.body()) {
+                    checkSpawn(statement, global);
+                }
+            }
+
+            if (member instanceof SyntaxTree.DestroyNode destroy) {
+                for (SyntaxTree.Statement statement : destroy.body()) {
+                    checkSpawn(statement, global);
+                }
+            }
+        }
     }
+
 
 
 
@@ -81,5 +97,29 @@ public final class Semantic {
             }
         }
     }
+
+    /**
+     * MEMBRE 2 : vérifier que l'agent appelé par spawn existe.
+     * IA : aide à l'implémentation de la vérification sémantique.
+     */
+    private void checkSpawn(
+            SyntaxTree.Statement statement,
+            SymbolTable global) {
+
+        if (statement instanceof SyntaxTree.SpawnStatement spawn) {
+
+            String agentName = spawn.agentType();
+
+            if (global.get(agentName) == null) {
+                diag.report(
+                        Diagnostics.Code.UNKNOWN_AGENT_TYPE,
+                        spawn.line(),
+                        spawn.column(),
+                        "Agent inconnu : " + agentName
+                );
+            }
+        }
+    }
+
 
 }
