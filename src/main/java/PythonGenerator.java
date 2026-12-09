@@ -138,10 +138,33 @@ public final class PythonGenerator {
     //  MEMBRE 2 : spawn -> self.runtime.spawn(ChildAgent, *args, spawner=self)
     // =====================================================================================
 
+
     private void generateSpawn(SyntaxTree.SpawnStatement statement) {
-        diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, statement.line(), statement.column(),
-                "génération de spawn non implémentée [TODO Membre 2]");
+
+        // IA : aide à la traduction de spawn SARL en Python
+
+        // 1. Récupérer le nom de l'agent
+        String agentType = statement.agentType();
+
+        // 2. Construire l'appel Python
+        StringBuilder python = new StringBuilder();
+
+        python.append("self.runtime.spawn(");
+        python.append(agentType);
+
+        // 3. Ajouter les arguments dans leur ordre d'origine
+        for (SyntaxTree.Expression arg : statement.arguments()) {
+            python.append(", ");
+            python.append(expression(arg));
+        }
+
+        // 4. Indiquer l'agent qui crée le nouvel agent
+        python.append(", spawner=self)");
+
+        // 5. Écrire la ligne Python générée
+        line(python.toString());
     }
+
 
     // =====================================================================================
     //  COMMUN : blocs, instructions, expressions
