@@ -15,5 +15,41 @@ public enum Tag {
     //boolean
     TRUE, FALSE,
 
+    //  Keywords
+
+    VAR,
+    VAL,
+    DEF,
+    IF,
+    ELSE,
+    WHILE,
+    RETURN,
+    NEW,
+    IMPORT,
+    THIS,
+
+    // Single-character symbols
+    COLON,
+    DOT,
+    HASH,
+    PLUS,
+    MINUS,
+    STAR,
+    SLASH,
+    ASSIGN,
+    LT,
+    GT,
+    NOT,
+
+    // Two-character operators
+    EQ,
+    NEQ,
+    LE,
+    GE,
+    AND,
+    OR,
+    ARROW,
+
     EOF
+
 }
