@@ -203,7 +203,7 @@ class LexerTest {
 
         assertEquals(
                 List.of(Tag.ID, Tag.ID, Tag.ID, Tag.EOF),
-                tokens.stream().map(Token::tag).toList()
+                tokens.stream().map(Token::tag).collect(Collectors.toList())
         );
     }
 

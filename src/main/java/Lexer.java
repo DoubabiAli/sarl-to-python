@@ -205,32 +205,33 @@ public final class Lexer {
     private Token getSymbol() {
         char c = nextChar();
 
-        Tag tag = switch (c) {
+        Tag tag; // Java 11 : switch classique (pas de switch « -> »)
+        switch (c) {
             // Level 1
-            case '{' -> Tag.LBRACE;
-            case '}' -> Tag.RBRACE;
-            case '(' -> Tag.LPAREN;
-            case ')' -> Tag.RPAREN;
-            case '[' -> Tag.LBRACKET;
-            case ']' -> Tag.RBRACKET;
-            case ',' -> Tag.COMMA;
-            case ';' -> Tag.SEMICOLON;
+            case '{': tag = Tag.LBRACE; break;
+            case '}': tag = Tag.RBRACE; break;
+            case '(': tag = Tag.LPAREN; break;
+            case ')': tag = Tag.RPAREN; break;
+            case '[': tag = Tag.LBRACKET; break;
+            case ']': tag = Tag.RBRACKET; break;
+            case ',': tag = Tag.COMMA; break;
+            case ';': tag = Tag.SEMICOLON; break;
 
             // Level 2+3
-            case ':' -> Tag.COLON;
-            case '.' -> Tag.DOT;
-            case '#' -> Tag.HASH;
-            case '+' -> Tag.PLUS;
-            case '-' -> Tag.MINUS;
-            case '*' -> Tag.STAR;
-            case '/' -> Tag.SLASH;
-            case '=' -> Tag.ASSIGN;
-            case '<' -> Tag.LT;
-            case '>' -> Tag.GT;
-            case '!' -> Tag.NOT;
+            case ':': tag = Tag.COLON; break;
+            case '.': tag = Tag.DOT; break;
+            case '#': tag = Tag.HASH; break;
+            case '+': tag = Tag.PLUS; break;
+            case '-': tag = Tag.MINUS; break;
+            case '*': tag = Tag.STAR; break;
+            case '/': tag = Tag.SLASH; break;
+            case '=': tag = Tag.ASSIGN; break;
+            case '<': tag = Tag.LT; break;
+            case '>': tag = Tag.GT; break;
+            case '!': tag = Tag.NOT; break;
 
-            default -> null;
-        };
+            default: tag = null;
+        }
 
         if (tag == null) {
             forward = lexemeBegin;
@@ -258,17 +259,18 @@ public final class Lexer {
 
         String operator = "" + first + second;
 
-        Tag tag = switch (operator) {
-            case "==" -> Tag.EQ;
-            case "!=" -> Tag.NEQ;
-            case "<=" -> Tag.LE;
-            case ">=" -> Tag.GE;
-            case "&&" -> Tag.AND;
-            case "||" -> Tag.OR;
-            case "->" -> Tag.ARROW;
+        Tag tag; // Java 11 : switch classique (pas de switch « -> »)
+        switch (operator) {
+            case "==": tag = Tag.EQ; break;
+            case "!=": tag = Tag.NEQ; break;
+            case "<=": tag = Tag.LE; break;
+            case ">=": tag = Tag.GE; break;
+            case "&&": tag = Tag.AND; break;
+            case "||": tag = Tag.OR; break;
+            case "->": tag = Tag.ARROW; break;
 
-            default -> null;
-        };
+            default: tag = null;
+        }
 
         if (tag == null) {
             forward = lexemeBegin;

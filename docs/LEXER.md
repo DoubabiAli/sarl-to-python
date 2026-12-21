@@ -43,11 +43,14 @@ Notations : `L` = une lettre (`a-z`, `A-Z`, `_`, `$`, lettres Unicode), `D` = un
 |---|---|---|
 | `ID` | `L (L \| D)*` | `A`, `ChildAgent`, `x1` |
 | mots réservés : `AGENT`, `USES`, `ON`, `INITIALIZE`, `DESTROY`, `SPAWN`, `TYPEOF`, `KILLME`, `INFO`, `TRUE`, `FALSE` | comme `ID`, puis recherche dans la table `KEYWORDS` | `agent`, `on`, `Initialize`, `true` |
+| mots réservés du niveau 2 (PR 0b) : `VAR`, `VAL`, `DEF`, `IF`, `ELSE`, `WHILE`, `RETURN`, `NEW`, `IMPORT`, `THIS` | idem, table `KEYWORDS` | `var`, `def`, `while` |
 | `NUMBER` | `D+ (. D+)?` | `20`, `3.14` |
 | `STRING` | `" (c \| \\ c)* "` ou la même chose avec `'` (`c` = tout caractère sauf le guillemet, `\` et le retour à la ligne) | `"Max"`, `'x'` |
 | `LBRACE` `RBRACE` | `{` `}` | |
 | `LPAREN` `RPAREN` | `(` `)` | |
 | `LBRACKET` `RBRACKET` | `[` `]` | |
+| symboles d'un caractère (PR 0b) : `COLON` `DOT` `HASH` `PLUS` `MINUS` `STAR` `SLASH` `ASSIGN` `LT` `GT` `NOT` | `:` `.` `#` `+` `-` `*` `/` `=` `<` `>` `!` (`getSymbol()`) | |
+| opérateurs de deux caractères (PR 0b) : `EQ` `NEQ` `LE` `GE` `AND` `OR` `ARROW` | `==` `!=` `<=` `>=` `&&` `\|\|` `->` (`getOperator()`, essayé **avant** `getSymbol()` : le plus long lexème gagne) | `a<=b` donne `ID LE ID` |
 | `COMMA` `SEMICOLON` | `,` `;` | |
 | `EOF` | fin du texte | |
 
