@@ -269,13 +269,13 @@ class Counter(Agent):
 1. **PR 0, répartie par fichier** : personne ne la porte seul, et deux personnes ne modifient jamais le
    même fichier.
 
-   | PR | Qui | Fichiers | Durée |
-   |---|---|---|---|
-   | 0a | Membre 1 | `SyntaxTree.java` (tous les nœuds, `imports`), `SymbolTable.java`, `TypeInfo.java`, `Types.java`, `Diagnostics.java` | 1 h 30 |
-   | 0b | Membre 4 | `Tag.java`, `Lexer.java` (mots réservés, symboles, `getOperator`), `runtime/check_generated.py` | 1 h 30 à 2 h |
-   | 0c | Membre 2 | `Parser.java` (aiguillages, ensembles de synchronisation, squelettes `notImplemented`) | 1 h 30 |
-   | 0d | Membre 3 | `Semantic.java`, `PythonGenerator.java`, `Transpiler.java` (parcours, `TypeInfo`, squelettes) | 1 h 30 à 2 h |
-   | 0e | Membre 1 | `GRAMMAIRE.md`, `TABLE_LL1.md`, `NIVEAU2_LIMITES.md` (après 0a à 0d) | 1 h |
+   | PR | Qui | Fichiers | Durée | État (21/12) |
+   |---|---|---|---|---|
+   | 0a | Membre 1 | `SyntaxTree.java` (tous les nœuds, `imports`), `SymbolTable.java`, `TypeInfo.java`, `Types.java`, `Diagnostics.java` | 1 h 30 | à faire |
+   | 0b | Membre 4 | `Tag.java`, `Lexer.java` (mots réservés, symboles, `getOperator`), `runtime/check_generated.py` | 1 h 30 à 2 h | **fait** (branche `pr0b-java11`, à relire puis fusionner après 0a) |
+   | 0c | Membre 2 | `Parser.java` (aiguillages, ensembles de synchronisation, squelettes `notImplemented`) | 1 h 30 | à faire |
+   | 0d | Membre 3 | `Semantic.java`, `PythonGenerator.java`, `Transpiler.java` (parcours, `TypeInfo`, squelettes) | 1 h 30 à 2 h | à faire |
+   | 0e | Membre 1 | `GRAMMAIRE.md`, `TABLE_LL1.md`, `NIVEAU2_LIMITES.md` (après 0a à 0d) | 1 h | à faire |
 
    Les PR 0a à 0d s'**écrivent en parallèle** (chacun connaît les noms grâce à ce document) ; seule la
    **fusion** est ordonnée : 0a d'abord (les autres en ont besoin pour compiler), puis 0b, puis 0c et 0d.

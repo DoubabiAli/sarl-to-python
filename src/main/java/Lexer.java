@@ -17,7 +17,18 @@ public final class Lexer {
             Map.entry("spawn", Tag.SPAWN),
             Map.entry("typeof", Tag.TYPEOF),
             Map.entry("killMe", Tag.KILLME),
-            Map.entry("info", Tag.INFO)
+            Map.entry("info", Tag.INFO),
+            Map.entry("var", Tag.VAR),
+            Map.entry("val", Tag.VAL),
+            Map.entry("def", Tag.DEF),
+            Map.entry("if", Tag.IF),
+            Map.entry("else", Tag.ELSE),
+            Map.entry("while", Tag.WHILE),
+            Map.entry("return", Tag.RETURN),
+            Map.entry("new", Tag.NEW),
+            Map.entry("import", Tag.IMPORT),
+            Map.entry("this", Tag.THIS)
+
     );
 
 
@@ -49,6 +60,7 @@ public final class Lexer {
             Token token = getIdentifier();
             if (token == null) token = getNumber();
             if (token == null) token = getString();
+            if (token == null) token = getOperator();
             if (token == null) token = getSymbol();
             if (token == SKIPPED) {
                 continue;
@@ -189,10 +201,13 @@ public final class Lexer {
     }
 
     /** Ponctuation : un seul caractère. */
+    /** Ponctuation et symboles d'un seul caractère. */
     private Token getSymbol() {
         char c = nextChar();
+
         Tag tag; // Java 11 : switch classique (pas de switch « -> »)
         switch (c) {
+            // Level 1
             case '{': tag = Tag.LBRACE; break;
             case '}': tag = Tag.RBRACE; break;
             case '(': tag = Tag.LPAREN; break;
@@ -201,14 +216,70 @@ public final class Lexer {
             case ']': tag = Tag.RBRACKET; break;
             case ',': tag = Tag.COMMA; break;
             case ';': tag = Tag.SEMICOLON; break;
+
+            // Level 2+3
+            case ':': tag = Tag.COLON; break;
+            case '.': tag = Tag.DOT; break;
+            case '#': tag = Tag.HASH; break;
+            case '+': tag = Tag.PLUS; break;
+            case '-': tag = Tag.MINUS; break;
+            case '*': tag = Tag.STAR; break;
+            case '/': tag = Tag.SLASH; break;
+            case '=': tag = Tag.ASSIGN; break;
+            case '<': tag = Tag.LT; break;
+            case '>': tag = Tag.GT; break;
+            case '!': tag = Tag.NOT; break;
+
             default: tag = null;
         }
+
         if (tag == null) {
             forward = lexemeBegin;
             return null;
         }
+
         return new Token(tag, String.valueOf(c), line, column());
     }
+
+    private Token getOperator() {
+        char first = nextChar();
+        int startColumn = column();
+
+        // Only these characters can start a two-character operator
+        if (first != '=' && first != '!' &&
+                first != '<' && first != '>' &&
+                first != '&' && first != '|' &&
+                first != '-') {
+
+            forward = lexemeBegin;
+            return null;
+        }
+
+        char second = nextChar();
+
+        String operator = "" + first + second;
+
+        Tag tag; // Java 11 : switch classique (pas de switch « -> »)
+        switch (operator) {
+            case "==": tag = Tag.EQ; break;
+            case "!=": tag = Tag.NEQ; break;
+            case "<=": tag = Tag.LE; break;
+            case ">=": tag = Tag.GE; break;
+            case "&&": tag = Tag.AND; break;
+            case "||": tag = Tag.OR; break;
+            case "->": tag = Tag.ARROW; break;
+
+            default: tag = null;
+        }
+
+        if (tag == null) {
+            forward = lexemeBegin;
+            return null;
+        }
+
+        return new Token(tag, operator, line, startColumn);
+    }
+
 
     // ------------------------------------------------------------------ espaces et commentaires
 
