@@ -138,7 +138,7 @@ python -m unittest discover -s runtime          # les 21 tests Python du runtime
 
 ## 5. Où en est-on ?
 
-**Le niveau 1 est terminé.** Toutes les parties sont implémentées et testées (42 tests Java, 21 tests
+**Le niveau 1 est terminé.** Toutes les parties sont implémentées et testées (55 tests Java dont 13 tests du Lexer du niveau 2, 21 tests
 Python), et `examples/Integration.sarl` se transpile puis s'exécute.
 
 | Membre | Fonctionnalité | État | Fiche |

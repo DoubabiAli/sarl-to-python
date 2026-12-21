@@ -82,7 +82,7 @@ Le comportement à l'exécution (UUID, « une seule fois », état `STOPPED`...)
 
 ## 5. Vérification finale du niveau 1
 
-- [x] `mvn test` entièrement vert (42 tests Java)
+- [x] `mvn test` entièrement vert (42 tests Java au niveau 1, 55 avec la PR 0b)
 - [x] `python -m unittest discover -s runtime` vert (21 tests Python)
 - [x] `examples/InitDestroy.sarl`, `examples/Integration.sarl`, `examples/KillMe.sarl` se transpilent
 - [x] le Python généré passe `ast.parse` et s'exécute avec le runtime
