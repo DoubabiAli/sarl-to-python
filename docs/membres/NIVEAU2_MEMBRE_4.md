@@ -40,7 +40,7 @@ Temps estimé : 4 à 5 h, lecture comprise.
 ## Étape 0 : préparer ton poste (15 min)
 
 1. La PR 0 doit être fusionnée (0a à 0d, contrat §10). Ta part est la **PR 0b** : `Tag.java` et `Lexer.java` (mots réservés, symboles, un `getOperator()` en diagramme de transition pour `==`, `!=`, `<=`, `>=`, `&&`, `||`, `->`) et le script `runtime/check_generated.py`, environ 1 h 30 à 2 h. `git checkout main`, `git pull`.
-2. `mvn test` : tout est vert (le terminal doit utiliser le JDK 25).
+2. `mvn test` : tout est vert (le terminal doit utiliser un JDK 11 ou plus récent ; le code reste en Java 11).
 3. `git checkout -b membre4-maps-imports`.
 
 ## Étape 1 : comprendre le projet (1 h)

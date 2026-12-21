@@ -11,14 +11,33 @@ import java.util.List;
  */
 public final class Transpiler {
 
-    /** python vaut null s'il y a au moins une erreur. */
-    public record Result(String python, List<Diagnostics.Entry> errors) {
+    /** python vaut null s'il y a au moins une erreur. (Java 11 : classe à la place d'un record.) */
+    public static final class Result {
+        private final String python;
+        private final List<Diagnostics.Entry> errors;
+
+        public Result(String python, List<Diagnostics.Entry> errors) {
+            this.python = python;
+            this.errors = errors;
+        }
+
+        public String python() {
+            return python;
+        }
+
+        public List<Diagnostics.Entry> errors() {
+            return errors;
+        }
+
         public boolean success() {
             return python != null;
         }
 
         public boolean has(Diagnostics.Code code) {
-            return errors.stream().anyMatch(e -> e.code() == code);
+            for (Diagnostics.Entry e : errors) {
+                if (e.code() == code) return true;
+            }
+            return false;
         }
     }
 

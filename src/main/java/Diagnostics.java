@@ -12,9 +12,43 @@ public final class Diagnostics {
         MALFORMED_SPAWN, UNKNOWN_AGENT_TYPE
     }
 
-    public record Entry(Code code, int line, int column, String message) {
+    /** Une erreur : code + position + message. (Java 11 : classe à la place d'un record.) */
+    public static final class Entry {
+        private final Code code;
+        private final int line;
+        private final int column;
+        private final String message;
+
+        public Entry(Code code, int line, int column, String message) {
+            this.code = code;
+            this.line = line;
+            this.column = column;
+            this.message = message;
+        }
+
+        public Code code() {
+            return code;
+        }
+
+        public int line() {
+            return line;
+        }
+
+        public int column() {
+            return column;
+        }
+
+        public String message() {
+            return message;
+        }
+
         public String format() {
             return "ERREUR [" + code + "] ligne " + line + ", colonne " + column + " : " + message;
+        }
+
+        @Override
+        public String toString() {
+            return format();
         }
     }
 
@@ -29,7 +63,10 @@ public final class Diagnostics {
     }
 
     public boolean has(Code code) {
-        return entries.stream().anyMatch(e -> e.code() == code);
+        for (Entry e : entries) {
+            if (e.code() == code) return true;
+        }
+        return false;
     }
 
     public List<Entry> all() {

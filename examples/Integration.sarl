@@ -1,5 +1,4 @@
-// CIBLE FINALE des 4 membres (Level 1). Vérifiez la syntaxe exacte sur https://www.sarl.io avant de la figer.
-// Tant que tout n'est pas implémenté, ce fichier produit des erreurs « pas encore implémenté » : c'est normal.
+// Exemple complet du niveau 1 : les 4 membres (agents, uses + spawn, on Initialize, on Destroy).
 agent ParentAgent {
 
     uses Lifecycle

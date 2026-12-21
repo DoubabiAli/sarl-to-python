@@ -55,10 +55,10 @@ public final class PythonGenerator {
     private void generateMember(SyntaxTree.Node member) {
         if (member instanceof SyntaxTree.UsesNode) {
             // « uses Lifecycle » ne produit pas de code Python
-        } else if (member instanceof SyntaxTree.InitializeNode node) {
-            generateInitialize(node);
-        } else if (member instanceof SyntaxTree.DestroyNode node) {
-            generateDestroy(node);
+        } else if (member instanceof SyntaxTree.InitializeNode) {
+            generateInitialize((SyntaxTree.InitializeNode) member);
+        } else if (member instanceof SyntaxTree.DestroyNode) {
+            generateDestroy((SyntaxTree.DestroyNode) member);
         } else {
             diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, member.line(), member.column(),
                     "pas de génération Python pour " + member.getClass().getSimpleName());
@@ -83,10 +83,10 @@ public final class PythonGenerator {
     // =====================================================================================
 
 
+    /** Écrit « def on_destroy(self, occurrence): » ; avec une garde [true] ou [false], le corps passe sous un if. */
     private void generateDestroy(SyntaxTree.DestroyNode node) {
 
-        // including optional Boolean guards.
-        // Reject guard expressions we cannot translate yet.
+        // Refuse les gardes qu'on ne sait pas traduire (le Parser n'accepte déjà que true/false).
         if (node.guard() != null
                 && !(node.guard() instanceof SyntaxTree.BooleanLiteral)) {
 
@@ -94,30 +94,24 @@ public final class PythonGenerator {
                     Diagnostics.Code.UNSUPPORTED_FEATURE,
                     node.guard().line(),
                     node.guard().column(),
-                    "Unsupported Destroy guard expression"
+                    "garde de on Destroy non supportée"
             );
             return;
         }
 
-        // Define the Python method
+        // Définition de la méthode Python
         line("def on_destroy(self, occurrence):");
         indent++;
 
-        // Case 1: No guard
         if (node.guard() == null) {
+            // Cas 1 : pas de garde
             generateBlock(node.body());
-        }
-
-        // Case 2: Guard [true] or [false]
-        else if (node.guard() instanceof SyntaxTree.BooleanLiteral guard) {
-
-            String condition = guard.value() ? "True" : "False";
-
-            line("if " + condition + ":");
+        } else {
+            // Cas 2 : garde [true] ou [false]
+            SyntaxTree.BooleanLiteral guard = (SyntaxTree.BooleanLiteral) node.guard();
+            line("if " + (guard.value() ? "True" : "False") + ":");
             indent++;
-
             generateBlock(node.body());
-
             indent--;
         }
 
@@ -129,7 +123,7 @@ public final class PythonGenerator {
 
     private void generateKillMe(SyntaxTree.KillMeStatement statement) {
 
-        // Translate SARL killMe to the Python agent stop API.
+        // killMe en SARL -> l'agent demande au runtime de l'arrêter.
         line("self.runtime.stop(self)");
     }
 
@@ -137,7 +131,6 @@ public final class PythonGenerator {
     // =====================================================================================
     //  MEMBRE 2 : spawn -> self.runtime.spawn(ChildAgent, *args, spawner=self)
     // =====================================================================================
-
 
     private void generateSpawn(SyntaxTree.SpawnStatement statement) {
 
@@ -182,12 +175,12 @@ public final class PythonGenerator {
     }
 
     private void generateStatement(SyntaxTree.Statement statement) {
-        if (statement instanceof SyntaxTree.InfoStatement info) {
-            line("self.info(" + expression(info.message()) + ")");
-        } else if (statement instanceof SyntaxTree.SpawnStatement spawn) {
-            generateSpawn(spawn);
-        } else if (statement instanceof SyntaxTree.KillMeStatement killMe) {
-            generateKillMe(killMe);
+        if (statement instanceof SyntaxTree.InfoStatement) {
+            line("self.info(" + expression(((SyntaxTree.InfoStatement) statement).message()) + ")");
+        } else if (statement instanceof SyntaxTree.SpawnStatement) {
+            generateSpawn((SyntaxTree.SpawnStatement) statement);
+        } else if (statement instanceof SyntaxTree.KillMeStatement) {
+            generateKillMe((SyntaxTree.KillMeStatement) statement);
         } else {
             diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, statement.line(), statement.column(),
                     "pas de génération Python pour " + statement.getClass().getSimpleName());
@@ -196,9 +189,14 @@ public final class PythonGenerator {
 
     /** Retourne le texte Python d'une expression. */
     private String expression(SyntaxTree.Expression expression) {
-        if (expression instanceof SyntaxTree.StringLiteral s) return pythonString(s.value());
-        if (expression instanceof SyntaxTree.NumberLiteral n) return n.text();
-        if (expression instanceof SyntaxTree.VariableRef v) return v.name();
+        if (expression instanceof SyntaxTree.StringLiteral) {
+            return pythonString(((SyntaxTree.StringLiteral) expression).value());
+        }
+        if (expression instanceof SyntaxTree.NumberLiteral) return ((SyntaxTree.NumberLiteral) expression).text();
+        if (expression instanceof SyntaxTree.BooleanLiteral) {
+            return ((SyntaxTree.BooleanLiteral) expression).value() ? "True" : "False";
+        }
+        if (expression instanceof SyntaxTree.VariableRef) return ((SyntaxTree.VariableRef) expression).name();
         diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, expression.line(), expression.column(),
                 "pas de génération Python pour " + expression.getClass().getSimpleName());
         return "None";
@@ -207,13 +205,13 @@ public final class PythonGenerator {
     private static String pythonString(String value) {
         StringBuilder sb = new StringBuilder("\"");
         for (char c : value.toCharArray()) {
-            switch (c) {
-                case '\\' -> sb.append("\\\\");
-                case '"' -> sb.append("\\\"");
-                case '\n' -> sb.append("\\n");
-                case '\r' -> sb.append("\\r");
-                case '\t' -> sb.append("\\t");
-                default -> sb.append(c);
+            switch (c) { // Java 11 : switch classique
+                case '\\': sb.append("\\\\"); break;
+                case '"': sb.append("\\\""); break;
+                case '\n': sb.append("\\n"); break;
+                case '\r': sb.append("\\r"); break;
+                case '\t': sb.append("\\t"); break;
+                default: sb.append(c);
             }
         }
         return sb.append('"').toString();

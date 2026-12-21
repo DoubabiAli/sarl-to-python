@@ -20,8 +20,10 @@ méthodes**.
 | 3 | `if` / `else` / `while`, `List` et `Set` | `NIVEAU2_MEMBRE_3.md` |
 | 4 | `HashMap`, `TreeMap`, imports | `NIVEAU2_MEMBRE_4.md` |
 
-Le niveau 1 n'est pas fini : `uses Lifecycle` et `spawn` (Membre 2, `README_MEMBRE_2.md`) restent à faire.
-Le groupe décide qui les prend, et le note ici : **Niveau 1 restant : ______**.
+Le niveau 1 est **terminé** (agents, `uses` + `spawn`, `on Initialize`, `on Destroy` avec garde, `killMe`,
+runtime Python) : on part d'un `main` complet. **Rappel : le projet est en Java 11** (pas de `record`, pas de
+`instanceof Type nom`, pas de `switch` avec `->`). Les nouveaux nœuds s'écrivent comme ceux de
+`SyntaxTree.java` : une petite classe `extends Located`, champs `final`, une méthode de lecture par champ.
 
 ## 2. Le sous-ensemble SARL supporté
 
@@ -281,13 +283,13 @@ class Counter(Agent):
    Estimation réaliste : une demi-journée à quatre. Dès que 0a est fusionnée, chacun peut tester avec des
    **arbres construits à la main** (par exemple `new SyntaxTree.IfStatement(...)` passé au `Semantic` puis au
    `PythonGenerator`), sans attendre le Parser des autres.
-2. **Avant la PR 0** : fusionner dans `main` les branches du niveau 1 (`membre3-initialize` et
-   `fix-decisions-groupe`), pour partir d'un `main` à jour.
+2. **Avant la PR 0** : partir du `main` à jour, qui contient tout le niveau 1 (branches `membre3-initialize`
+   et `fix-decisions-groupe` déjà fusionnées, puis la fin du niveau 1 et le passage en Java 11).
 3. **Ensuite** : chacun ouvre sa branche depuis le `main` de la PR 0, remplit seulement ses méthodes,
    écrit ses tests, ouvre sa PR. Relecture croisée avant fusion. Pas de modification de
    `SyntaxTree.java`, `SymbolTable.java` ou `Lexer.java` sans prévenir.
 4. **Ordre d'écriture conseillé** : tant que le Membre 2 n'a pas fini, les autres testent avec les
-   expressions simples déjà présentes (nombres, chaînes, noms, `true`/`false` une fois la PR 0 fusionnée).
+   expressions simples déjà présentes (nombres, chaînes, noms, `true`/`false`, déjà gérés par `parseExpression`).
 5. **Validation collective** : `mvn compile` et `mvn test` verts sur `main` ; chaque exemple SARL du
    sous-ensemble produit du Python qui passe `ast.parse` (script `runtime/check_generated.py`, voir
    fiche du Membre 1) ; chaque cas non supporté donne une erreur avec ligne et colonne ; limites

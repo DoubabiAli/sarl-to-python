@@ -30,11 +30,10 @@ Temps estimé : 6 à 8 h, lecture comprise. Ta partie est la plus **utilisée** 
 ## Étape 0 : préparer ton poste (15 min)
 
 1. La PR 0 doit être fusionnée (0a à 0d, contrat §10). Ta part est la **PR 0c** : le `Parser.java` du squelette (aiguillages de `parseStatement`, `parseMember`, `parse()` et `parsePrimary`, ensembles de synchronisation mis à jour, méthodes `notImplemented`), environ 1 h 30. `git checkout main`, `git pull`.
-2. `mvn test` : tout est vert (le terminal doit utiliser le JDK 25).
+2. `mvn test` : tout est vert (le terminal doit utiliser un JDK 11 ou plus récent ; le code reste en Java 11).
 3. `git checkout -b membre2-expressions`.
-4. **Niveau 1 restant** : `uses Lifecycle` et `spawn` (`docs/membres/README_MEMBRE_2.md`). Si le groupe te les
-   a confiés (contrat, §1), fais-les **en premier** : ce sont de petites méthodes, et les 5 `SpawnTest` en
-   dépendent.
+4. Le niveau 1 est terminé : `uses Lifecycle` et `spawn` sont faits (`docs/membres/README_MEMBRE_2.md`). Relis
+   `parseSpawn` : ta `parseArguments()` du niveau 2 suit la même idée (arguments séparés par des virgules).
 
 ## Étape 1 : comprendre le projet (1 h)
 

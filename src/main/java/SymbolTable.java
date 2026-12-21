@@ -8,7 +8,35 @@ import java.util.TreeMap;
  */
 public final class SymbolTable {
 
-    public record Symbol(String lexeme, String kind, int line, int column) {
+    /** Un symbole : son nom, son genre ("agent"...) et sa position. (Java 11 : classe à la place d'un record.) */
+    public static final class Symbol {
+        private final String lexeme;
+        private final String kind;
+        private final int line;
+        private final int column;
+
+        public Symbol(String lexeme, String kind, int line, int column) {
+            this.lexeme = lexeme;
+            this.kind = kind;
+            this.line = line;
+            this.column = column;
+        }
+
+        public String lexeme() {
+            return lexeme;
+        }
+
+        public String kind() {
+            return kind;
+        }
+
+        public int line() {
+            return line;
+        }
+
+        public int column() {
+            return column;
+        }
     }
 
     private final Map<String, Symbol> table = new TreeMap<>();

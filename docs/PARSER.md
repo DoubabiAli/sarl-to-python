@@ -24,13 +24,14 @@ parse()                     <programme>
     parseMember()           <membre>
       parseUses()           uses ...                (Membre 2)
       parseInitialize()     on Initialize { ... }   (Membre 3)
-      parseDestroy()        on Destroy { ... }      (Membre 4)
+      parseDestroy()        on Destroy [garde] { ... }   (Membre 4)
+        parseBooleanExpression()   true | false   (la garde)
         parseBlock()        { instructions }
           parseStatement()  <instruction>
             parseInfo()     info(...)
             parseSpawn()    spawn(...)              (Membre 2)
             parseKillMe()   killMe                  (Membre 4)
-              parseExpression()   chaine | nombre | id
+              parseExpression()   chaine | nombre | id | true | false
 ```
 
 ## 3. Les outils de lecture (déjà écrits)
@@ -85,18 +86,17 @@ Ces ensembles sont `FIRST ∪ FOLLOW` de la règle (voir `TABLE_LL1.md`). `synch
 Le motif `int start = pos; ... if (pos == start) advance();` dans les boucles empêche une **boucle
 infinie** : si une erreur n'a consommé aucun token, on en saute un de force.
 
-## 6. Ce que les Membres 2, 3 et 4 doivent écrire
+## 6. Les méthodes des Membres 2, 3 et 4 (toutes écrites)
 
-Chaque méthode a déjà une signature et un commentaire. Il faut remplacer `throw notImplemented(...)`
-par le vrai code. Le détail est dans `GUIDE_MEMBRES.md`.
+| Méthode | Token courant en entrant | Retourne | Erreurs |
+|---|---|---|---|
+| `parseUses()` | `uses` | un `UsesNode` | nom manquant : `SYNTAX_ERROR` ; capacité autre que `Lifecycle` / `Logging` : `UNSUPPORTED_FEATURE` (`checkCapacity`) |
+| `parseSpawn()` | `spawn` | un `SpawnStatement` | parenthèse, `typeof` ou nom manquant : `MALFORMED_SPAWN` |
+| `parseInitialize(on)` | `Initialize` (le `on` est déjà consommé et donné en paramètre) | un `InitializeNode` | garde `[...]` : `UNSUPPORTED_FEATURE` |
+| `parseDestroy(on)` | `Destroy` (idem) | un `DestroyNode` (avec la garde ou `null`) | garde vide ou `]` manquant : `SYNTAX_ERROR` ; garde autre que `true`/`false` : `UNSUPPORTED_FEATURE` ; `{` manquant : `MISSING_BRACE` |
+| `parseKillMe()` | `killMe` | un `KillMeStatement` | |
 
-| Méthode | Token courant en entrant | Doit retourner |
-|---|---|---|
-| `parseUses()` | `uses` | un `UsesNode` |
-| `parseSpawn()` | `spawn` | un `SpawnStatement` |
-| `parseInitialize(on)` | `Initialize` (le `on` est déjà consommé et donné en paramètre) | un `InitializeNode` |
-| `parseDestroy(on)` | `Destroy` (idem) | un `DestroyNode` |
-| `parseKillMe()` | `killMe` | un `KillMeStatement` |
+La méthode `notImplemented(...)` reste disponible pour les squelettes du niveau 2.
 
 ## 7. Règles de conduite
 

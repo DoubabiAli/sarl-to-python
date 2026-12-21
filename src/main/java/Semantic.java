@@ -32,67 +32,24 @@ public final class Semantic {
     }
 
     private void checkAgent(SyntaxTree.AgentNode agent, SymbolTable global) {
-        // MEMBRE 3 : au plus UN handler on Initialize par agent (sinon DUPLICATE_HANDLER)
-        // MEMBRE 4 : au plus UN handler on Destroy par agent (sinon DUPLICATE_HANDLER)
-        checkInitialize(agent);
-        checkDestroy(agent);
+        checkInitialize(agent);       // MEMBRE 3 : au plus UN on Initialize par agent
+        checkDestroy(agent);          // MEMBRE 4 : au plus UN on Destroy par agent
+
         // MEMBRE 2 : dans chaque corps de handler, spawn(typeof(X)) doit viser un agent déclaré
-        //            (sinon UNKNOWN_AGENT_TYPE) : utiliser global.get("X")
         // IA : vérification des spawn dans les handlers
         for (SyntaxTree.Node member : agent.members()) {
 
-            if (member instanceof SyntaxTree.InitializeNode init) {
+            if (member instanceof SyntaxTree.InitializeNode) {
+                SyntaxTree.InitializeNode init = (SyntaxTree.InitializeNode) member; // Java 11 : cast
                 for (SyntaxTree.Statement statement : init.body()) {
                     checkSpawn(statement, global);
                 }
             }
 
-            if (member instanceof SyntaxTree.DestroyNode destroy) {
+            if (member instanceof SyntaxTree.DestroyNode) {
+                SyntaxTree.DestroyNode destroy = (SyntaxTree.DestroyNode) member;
                 for (SyntaxTree.Statement statement : destroy.body()) {
                     checkSpawn(statement, global);
-                }
-            }
-        }
-    }
-
-
-
-
-    // member 3
-
-    // IA : écrit avec l'aide de Claude, relu et expliqué par Ali (Membre 3)
-    private void checkInitialize(SyntaxTree.AgentNode agent) {
-        // Au plus UN on Initialize par agent : on signale à partir du deuxième.
-        boolean found = false;
-        for (SyntaxTree.Node member : agent.members()) {
-            if (member instanceof SyntaxTree.InitializeNode init) {
-                if (found) {
-                    diag.report(Diagnostics.Code.DUPLICATE_HANDLER, init.line(), init.column(),
-                            "on Initialize est déclaré plusieurs fois dans l'agent " + agent.name());
-                } else {
-                    found = true;
-                }
-            }
-        }
-    }
-
-    // member 4
-
-    private void checkDestroy(SyntaxTree.AgentNode agent) {
-        // Detect duplicate on Destroy handlers.
-        boolean found = false;
-        for (SyntaxTree.Node member : agent.members()) {
-            if (member instanceof SyntaxTree.DestroyNode destroy) {
-                if (found) {
-                    diag.report(
-                            Diagnostics.Code.DUPLICATE_HANDLER,
-                            destroy.line(),
-                            destroy.column(),
-                            "on Destroy is declared more than once in agent "
-                                    + agent.name()
-                    );
-                } else {
-                    found = true;
                 }
             }
         }
@@ -106,7 +63,8 @@ public final class Semantic {
             SyntaxTree.Statement statement,
             SymbolTable global) {
 
-        if (statement instanceof SyntaxTree.SpawnStatement spawn) {
+        if (statement instanceof SyntaxTree.SpawnStatement) {
+            SyntaxTree.SpawnStatement spawn = (SyntaxTree.SpawnStatement) statement;
 
             String agentName = spawn.agentType();
 
@@ -121,5 +79,46 @@ public final class Semantic {
         }
     }
 
+    // member 3
+
+    // IA : écrit avec l'aide de Claude, relu et expliqué par Ali (Membre 3)
+    private void checkInitialize(SyntaxTree.AgentNode agent) {
+        // Au plus UN on Initialize par agent : on signale à partir du deuxième.
+        boolean found = false;
+        for (SyntaxTree.Node member : agent.members()) {
+            if (member instanceof SyntaxTree.InitializeNode) {
+                SyntaxTree.InitializeNode init = (SyntaxTree.InitializeNode) member;
+                if (found) {
+                    diag.report(Diagnostics.Code.DUPLICATE_HANDLER, init.line(), init.column(),
+                            "on Initialize est déclaré plusieurs fois dans l'agent " + agent.name());
+                } else {
+                    found = true;
+                }
+            }
+        }
+    }
+
+    // member 4
+
+    private void checkDestroy(SyntaxTree.AgentNode agent) {
+        // Au plus UN on Destroy par agent : on signale à partir du deuxième.
+        boolean found = false;
+        for (SyntaxTree.Node member : agent.members()) {
+            if (member instanceof SyntaxTree.DestroyNode) {
+                SyntaxTree.DestroyNode destroy = (SyntaxTree.DestroyNode) member;
+                if (found) {
+                    diag.report(
+                            Diagnostics.Code.DUPLICATE_HANDLER,
+                            destroy.line(),
+                            destroy.column(),
+                            "on Destroy est déclaré plusieurs fois dans l'agent "
+                                    + agent.name()
+                    );
+                } else {
+                    found = true;
+                }
+            }
+        }
+    }
 
 }

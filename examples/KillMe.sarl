@@ -1,0 +1,14 @@
+// Membre 4 : garde [true] sur on Destroy, et un agent qui s'arrête lui-même avec killMe
+agent Worker {
+
+    uses Lifecycle
+
+    on Initialize {
+        info("Worker started")
+        killMe
+    }
+
+    on Destroy [true] {
+        info("Worker stopped")
+    }
+}

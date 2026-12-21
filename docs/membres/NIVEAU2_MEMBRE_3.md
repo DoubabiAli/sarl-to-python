@@ -49,7 +49,8 @@ dans la PR 0 par le Membre 1. Tu ne modifies pas `SyntaxTree.java`.
 
 1. La PR 0 doit être fusionnée (0a à 0d, contrat §10). Ta part est la **PR 0d** : `Semantic.java` (parcours en deux passes, `checkBlock`, `checkStatement`, `typeOf` minimal, squelettes), `PythonGenerator.java` (cas des nouveaux nœuds, squelettes) et `Transpiler.java` (le `TypeInfo` passé au `Semantic` et au `PythonGenerator`), environ 1 h 30 à 2 h. C'est le travail qui t'apprend le mieux comment les trois étapes s'emboîtent. `git checkout main`, `git pull`.
 2. `mvn test` : tout est vert. Dans le terminal Git Bash, avant Maven :
-   `export JAVA_HOME="$HOME/.jdks/openjdk-25.0.2"` puis `export PATH="$JAVA_HOME/bin:$PATH"`.
+   `export JAVA_HOME="<dossier de ton JDK 11>"` puis `export PATH="$JAVA_HOME/bin:$PATH"` (dans IntelliJ :
+   *File > Project Structure > SDK* = JDK 11).
 3. `git checkout -b membre3-controle-collections`.
 
 ## Étape 1 : comprendre le projet (1 h)

@@ -87,7 +87,7 @@ public final class Parser {
     // =====================================================================================
     //  COMMUN : aiguillage des membres d'un agent
     //  <member>  → uses id <ids> | on <handler>        (factorisation à gauche du « on »)
-    //  <handler> → Initialize <block> | Destroy <block>
+    //  <handler> → Initialize <block> | Destroy <guard> <block>
     // =====================================================================================
 
     private SyntaxTree.Node parseMember() {
@@ -133,6 +133,7 @@ public final class Parser {
                 "nom de capacité attendu après uses"
         );
 
+        checkCapacity(first);
         capabilities.add(first.lexeme());
 
         // 4. Lire les autres capacités séparées par une virgule
@@ -143,6 +144,7 @@ public final class Parser {
                     "nom de capacité attendu après la virgule"
             );
 
+            checkCapacity(next);
             capabilities.add(next.lexeme());
         }
 
@@ -152,6 +154,15 @@ public final class Parser {
                 keyword.line(),
                 keyword.column()
         );
+    }
+
+    /** Capacités connues au niveau 1 (Lifecycle et Logging). Une autre donne UNSUPPORTED_FEATURE. */
+    // IA : ajout de la vérification des capacités (relu par le Membre 2)
+    private void checkCapacity(Token name) {
+        if (!name.lexeme().equals("Lifecycle") && !name.lexeme().equals("Logging")) {
+            diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, name.line(), name.column(),
+                    "capacité non supportée : " + name.lexeme() + " (seules Lifecycle et Logging le sont)");
+        }
     }
 
     /** Le token courant est SPAWN. Doit retourner un SpawnStatement. */
@@ -219,14 +230,11 @@ public final class Parser {
     }
 
     // =====================================================================================
-    //  MEMBRE 4 : on Destroy { ... }  et  killMe
-    //  <handler> → Destroy <block>        <killme> → killMe
+    //  MEMBRE 4 : on Destroy [garde] { ... }  et  killMe
+    //  <handler> → Destroy <guard> <block>    <guard> → [ true ] | [ false ] | ε    <killme> → killMe
     // =====================================================================================
 
-    /** Le token « on » vient d'être consommé ; le token courant est DESTROY. */
-
-
-// Parse a Boolean literal inside a guard.
+// Lit un booléen (true ou false) : utilisé dans la garde [true] / [false] de on Destroy.
 
     private SyntaxTree.Expression parseBooleanExpression() {
 
@@ -248,14 +256,19 @@ public final class Parser {
             );
         }
 
+        // Une garde qui n'est pas true/false (par exemple [x]) n'est pas supportée au niveau 1.
         throw error(
-                Diagnostics.Code.SYNTAX_ERROR,
-                "Expected a Boolean expression"
+                Diagnostics.Code.UNSUPPORTED_FEATURE,
+                "seules les gardes [true] et [false] sont supportées"
         );
     }
 
 
 
+    /**
+     * Le token « on » vient d'être consommé ; le token courant est DESTROY.
+     * <handler> → Destroy <garde> <bloc>        <garde> → [ true ] | [ false ] | ε
+     */
     private SyntaxTree.Node parseDestroy(Token on) {
 
         // The token "on" has already been consumed.
@@ -274,7 +287,7 @@ public final class Parser {
             if (check(Tag.RBRACKET)) {
                 throw error(
                         Diagnostics.Code.SYNTAX_ERROR,
-                        "The guard cannot be empty"
+                        "la garde ne peut pas être vide"
                 );
             }
 
@@ -285,7 +298,7 @@ public final class Parser {
             if (!check(Tag.RBRACKET)) {
                 throw error(
                         Diagnostics.Code.SYNTAX_ERROR,
-                        "Missing ] after the guard"
+                        "']' attendu après la garde"
                 );
             }
 
@@ -295,8 +308,8 @@ public final class Parser {
         // The handler body must begin with {
         if (!check(Tag.LBRACE)) {
             throw error(
-                    Diagnostics.Code.SYNTAX_ERROR,
-                    "Missing { after on Destroy"
+                    Diagnostics.Code.MISSING_BRACE,
+                    "'{' attendu après on Destroy"
             );
         }
 
@@ -339,7 +352,7 @@ public final class Parser {
     //  <statements> → <statement> <statements> | ε
     //  <statement>  → <info> | <spawn> | <killme>
     //  <info>       → info ( <expr> )
-    //  <expr>       → string | number | id
+    //  <expr>       → string | number | id | true | false
     // =====================================================================================
 
     /** Lit « { instruction* } » et retourne les instructions dans l'ordre. À utiliser pour tout corps de handler. */
@@ -384,6 +397,7 @@ public final class Parser {
         if (match(Tag.STRING)) return new SyntaxTree.StringLiteral(t.lexeme(), t.line(), t.column());
         if (match(Tag.NUMBER)) return new SyntaxTree.NumberLiteral(t.lexeme(), t.line(), t.column());
         if (match(Tag.ID)) return new SyntaxTree.VariableRef(t.lexeme(), t.line(), t.column());
+        if (check(Tag.TRUE) || check(Tag.FALSE)) return parseBooleanExpression();
         throw error(Diagnostics.Code.SYNTAX_ERROR, "expression attendue");
     }
 

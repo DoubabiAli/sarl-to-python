@@ -1,6 +1,7 @@
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,7 +13,7 @@ class LexerTest {
     }
 
     private static List<Tag> tags(String source) {
-        return lex(source, new Diagnostics()).stream().map(Token::tag).toList();
+        return lex(source, new Diagnostics()).stream().map(Token::tag).collect(Collectors.toList());
     }
 
     @Test
@@ -59,7 +60,7 @@ class LexerTest {
         Diagnostics diag = new Diagnostics();
         List<Token> tokens = lex("agent # A", diag);
         assertTrue(diag.has(Diagnostics.Code.UNEXPECTED_CHARACTER));
-        assertEquals(List.of(Tag.AGENT, Tag.ID, Tag.EOF), tokens.stream().map(Token::tag).toList());
+        assertEquals(List.of(Tag.AGENT, Tag.ID, Tag.EOF), tokens.stream().map(Token::tag).collect(Collectors.toList()));
     }
 
     @Test

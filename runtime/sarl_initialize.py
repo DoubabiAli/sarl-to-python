@@ -9,6 +9,10 @@ Il n'y a ni file d'attente d'événements ni thread par agent.
 from sarl_runtime import AgentState
 
 
+class InvalidStartStateError(RuntimeError):
+    """start demandé sur un agent qui n'est pas dans l'état CREATED (déjà démarré ou arrêté)."""
+
+
 class Occurrence:
     """Événement Initialize : paramètres (dans l'ordre) + identifiant du parent (spawner)."""
 
@@ -19,6 +23,9 @@ class Occurrence:
 
 def start(agent, params, spawner):
     """Passe l'agent à RUNNING, crée l'Occurrence et appelle on_initialize UNE seule fois."""
+    if agent.state != AgentState.CREATED:
+        # un agent déjà démarré ne redémarre pas, un agent arrêté ne reprend pas
+        raise InvalidStartStateError("start impossible : l'agent est dans l'état " + str(agent.state))
     agent.state = AgentState.RUNNING
     occurrence = Occurrence(params, spawner)
     handler = getattr(agent, "on_initialize", None)

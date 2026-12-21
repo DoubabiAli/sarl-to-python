@@ -42,7 +42,7 @@ Notations : `L` = une lettre (`a-z`, `A-Z`, `_`, `$`, lettres Unicode), `D` = un
 | Token (`Tag`) | Expression régulière | Exemples |
 |---|---|---|
 | `ID` | `L (L \| D)*` | `A`, `ChildAgent`, `x1` |
-| mots réservés : `AGENT`, `USES`, `ON`, `INITIALIZE`, `DESTROY`, `SPAWN`, `TYPEOF`, `KILLME`, `INFO` | comme `ID`, puis recherche dans la table `KEYWORDS` | `agent`, `on`, `Initialize` |
+| mots réservés : `AGENT`, `USES`, `ON`, `INITIALIZE`, `DESTROY`, `SPAWN`, `TYPEOF`, `KILLME`, `INFO`, `TRUE`, `FALSE` | comme `ID`, puis recherche dans la table `KEYWORDS` | `agent`, `on`, `Initialize`, `true` |
 | `NUMBER` | `D+ (. D+)?` | `20`, `3.14` |
 | `STRING` | `" (c \| \\ c)* "` ou la même chose avec `'` (`c` = tout caractère sauf le guillemet, `\` et le retour à la ligne) | `"Max"`, `'x'` |
 | `LBRACE` `RBRACE` | `{` `}` | |
@@ -175,7 +175,7 @@ token est le contenu **sans les guillemets**.
 
 ### 02.3 Ponctuation
 
-Deux états : on lit un caractère parmi `{ } ( ) [ ] , ;` et on accepte (`getSymbol()` : un `switch`).
+Deux états : on lit un caractère parmi `{ } ( ) [ ] , ;` et on accepte (`getSymbol()` : un `switch` classique, Java 11). `[` et `]` servent à la garde de `on Destroy [true]`.
 
 ## 03 | Du DFA au code Java
 
