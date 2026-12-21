@@ -1,7 +1,8 @@
 # Comprendre le projet
 
-Le projet lit un petit sous-ensemble SARL et le traduit en Python. Le Python produit
-représente les déclarations reconnues ; il ne possède pas de moteur d'exécution.
+Le projet lit un petit sous-ensemble SARL et le traduit en Python. Seule la traduction est exigée ;
+un petit runtime Python (`runtime/`) permet en plus d'exécuter le code généré (démarrage, `spawn`,
+`killMe`, `on Destroy`).
 
 ## Le pipeline
 
@@ -55,11 +56,14 @@ ne sont pas déjà déclarés plusieurs fois. Le générateur produit :
 
 ```python
 # Genere par le transpileur SARL -> Python. Ne pas modifier a la main.
-class A:
+from sarl_runtime import Agent
+
+
+class A(Agent):
     pass
 
 
-class B:
+class B(Agent):
     pass
 ```
 
@@ -77,7 +81,7 @@ Exemples de diagnostics :
 - double déclaration d'un agent ;
 - syntaxe ou fonctionnalité non implémentée.
 
-## Fonctions à compléter
+## Répartition (niveau 1 : tout est implémenté)
 
 Les méthodes sont réparties entre les membres du groupe :
 
@@ -86,16 +90,17 @@ Les méthodes sont réparties entre les membres du groupe :
 | Agents | `parseAgent` | `generateAgent` | doublons d'agents | `AgentTest` |
 | Spawn | `parseUses`, `parseSpawn` | `generateSpawn` | type d'agent connu | `SpawnTest` |
 | Initialize | `parseInitialize` | `generateInitialize` | handler unique | `InitializeTest` |
-| Destroy | `parseDestroy`, `parseKillMe` | `generateDestroy`, `generateKillMe` | handler unique | `DestroyTest` |
+| Destroy | `parseDestroy` (garde `[true]`/`[false]`), `parseKillMe` | `generateDestroy`, `generateKillMe` | handler unique | `DestroyTest` |
 
-Les méthodes de ces fonctionnalités peuvent contenir des messages `TODO`. Elles
-doivent être implémentées avant que les tests associés ne soient activés.
+Le comportement à l'exécution est testé en Python dans `runtime/` (`test_sarl_spawn.py`,
+`test_sarl_initialize.py`, `test_sarl_destroy.py`).
 
 ## Compiler et lancer
 
 ```bash
 mvn test
 mvn -q compile exec:java -Dexec.mainClass=Transpiler -Dexec.args="examples/TwoAgents.sarl generated"
+python -m unittest discover -s runtime
 ```
 
 Le programme affiche le chemin du fichier Python généré ou les diagnostics en cas

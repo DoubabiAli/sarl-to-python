@@ -40,5 +40,38 @@ class SpawnRuntimeTest(unittest.TestCase):
         self.assertEqual(child.received.parameters, ["Ali", 20])
 
 
+# ----- tests ajoutés lors de la fin du niveau 1 (IA : écrits avec l'aide de Claude)
+
+class Parent(Agent):
+    def on_initialize(self, occurrence):
+        # même forme que le code généré : self.runtime.spawn(ChildAgent, "Max", 20, spawner=self)
+        self.child = self.runtime.spawn(ChildAgent, "Max", 20, spawner=self)
+
+
+class SpawnRuntimeExtraTest(unittest.TestCase):
+
+    def test_spawning_a_known_agent_produces_a_real_instance(self):
+        runtime = Runtime()
+        agent = runtime.spawn(ChildAgent)
+        self.assertIsInstance(agent, ChildAgent)
+        self.assertIs(agent.runtime, runtime)
+        self.assertIn(agent, runtime.agents)
+
+    def test_child_keeps_the_uuid_of_its_parent(self):
+        runtime = Runtime()
+        parent = runtime.spawn(Parent)
+        self.assertEqual(parent.child.parent_id, parent.id)
+        self.assertEqual(parent.child.received.parameters, ["Max", 20])
+
+    def test_root_agent_has_no_parent(self):
+        agent = Runtime().spawn(ChildAgent)
+        self.assertIsNone(agent.parent_id)
+        self.assertIsNone(agent.received.spawner)
+
+    def test_unknown_agent_type_is_rejected(self):
+        with self.assertRaises(TypeError):
+            Runtime().spawn(int)
+
+
 if __name__ == "__main__":
     unittest.main()

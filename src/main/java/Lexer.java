@@ -191,17 +191,18 @@ public final class Lexer {
     /** Ponctuation : un seul caractère. */
     private Token getSymbol() {
         char c = nextChar();
-        Tag tag = switch (c) {
-            case '{' -> Tag.LBRACE;
-            case '}' -> Tag.RBRACE;
-            case '(' -> Tag.LPAREN;
-            case ')' -> Tag.RPAREN;
-            case '[' -> Tag.LBRACKET;
-            case ']' -> Tag.RBRACKET;
-            case ',' -> Tag.COMMA;
-            case ';' -> Tag.SEMICOLON;
-            default -> null;
-        };
+        Tag tag; // Java 11 : switch classique (pas de switch « -> »)
+        switch (c) {
+            case '{': tag = Tag.LBRACE; break;
+            case '}': tag = Tag.RBRACE; break;
+            case '(': tag = Tag.LPAREN; break;
+            case ')': tag = Tag.RPAREN; break;
+            case '[': tag = Tag.LBRACKET; break;
+            case ']': tag = Tag.RBRACKET; break;
+            case ',': tag = Tag.COMMA; break;
+            case ';': tag = Tag.SEMICOLON; break;
+            default: tag = null;
+        }
         if (tag == null) {
             forward = lexemeBegin;
             return null;

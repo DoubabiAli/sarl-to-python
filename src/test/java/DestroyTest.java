@@ -1,8 +1,9 @@
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 /**
- * Tests du MEMBRE 4 (semaine 1 : on Destroy). Retire @Disabled au fur et à mesure.
- * killMe viendra plus tard. Modèle : AgentTest.
+ * Tests du MEMBRE 4 : on Destroy (avec garde facultative [true] / [false]) et killMe.
+ * Le comportement exécuté de l'arrêt (états, Destroy une seule fois) est testé en Python :
+ * runtime/test_sarl_destroy.py. Modèle : AgentTest.
  */
 class DestroyTest {
 
@@ -79,6 +80,28 @@ class DestroyTest {
 
         assertFalse(r.success());
         assertTrue(r.has(Diagnostics.Code.SYNTAX_ERROR));
+    }
+
+    // TEST 6b: Guard that is not true/false is not supported
+    @Test
+    void nonBooleanGuardIsUnsupported() {
+        Transpiler.Result r = Transpiler.transpile(
+                "agent A { on Destroy [x] { } }"
+        );
+
+        assertFalse(r.success());
+        assertTrue(r.has(Diagnostics.Code.UNSUPPORTED_FEATURE));
+    }
+
+    // TEST 6c: Missing { after on Destroy
+    @Test
+    void missingBraceAfterDestroyIsReported() {
+        Transpiler.Result r = Transpiler.transpile(
+                "agent A { on Destroy info(\"x\") }"
+        );
+
+        assertFalse(r.success());
+        assertTrue(r.has(Diagnostics.Code.MISSING_BRACE));
     }
 
     // TEST 7: Duplicate Destroy handlers

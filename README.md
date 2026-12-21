@@ -1,6 +1,6 @@
 # SARL vers Python : un transpileur en Java
 
-Projet de groupe : un transpileur **SARL vers Python**, écrit en Java.
+Projet de groupe : un transpileur **SARL vers Python**, écrit en **Java 11**.
 
 > **Tu débutes ? Lis ce fichier en entier, puis ouvre le README de ton membre dans
 > `docs/membres/`.**
@@ -28,7 +28,10 @@ Sortie (Python) :
 
 ```python
 # Genere par le transpileur SARL -> Python. Ne pas modifier a la main.
-class StudentAgent:
+from sarl_runtime import Agent
+
+
+class StudentAgent(Agent):
     def on_initialize(self, occurrence):
         self.info("Agent started")
 
@@ -40,7 +43,9 @@ Vocabulaire SARL utilisé ici :
 - un **agent** est un objet autonome (comme une classe) ;
 - `on Initialize { ... }` est le code exécuté **quand l'agent démarre** ;
 - `on Destroy { ... }` est le code exécuté **quand l'agent s'arrête** ;
-- `info("...")` affiche un message.
+- `info("...")` affiche un message ;
+- `uses Lifecycle` déclare que l'agent utilise la capacité de cycle de vie ;
+- `spawn(typeof(Autre), args...)` crée un autre agent ; `killMe` arrête l'agent lui-même.
 
 ## 2. Comment ça marche : quatre étapes
 
@@ -73,7 +78,7 @@ Que devient `agent A { on Initialize { info("hi") } }` ?
 | Lexer | `<agent> <ID,A> <{> <on> <Initialize> <{> <info> <(> <STRING,hi> <)> <}> <}>` |
 | Parser | un arbre : `AgentNode "A"` qui contient `InitializeNode` qui contient `InfoStatement "hi"` |
 | Semantic | vérifie, par exemple, qu'il n'y a pas deux `on Initialize` dans l'agent |
-| Générateur | `class A:` puis `def on_initialize(self, occurrence):` puis `self.info("hi")` |
+| Générateur | `class A(Agent):` puis `def on_initialize(self, occurrence):` puis `self.info("hi")` |
 
 Si une étape trouve une erreur, elle la note avec sa **ligne et sa colonne** (`Diagnostics.java`).
 À la fin, le programme affiche toutes les erreurs et n'écrit pas de fichier Python.
@@ -81,19 +86,20 @@ Si une étape trouve une erreur, elle la note avec sa **ligne et sa colonne** (`
 ## 3. Les fichiers du projet
 
 ```text
-pom.xml                  configuration Maven (JDK 25, JUnit)
+pom.xml                  configuration Maven (Java 11, JUnit 5)
 src/main/java/           le transpileur : tous les fichiers Java ici, sans package
 src/test/java/           les tests JUnit
+runtime/                 le petit runtime Python (facultatif) et ses tests
 examples/                des fichiers SARL pour essayer
 docs/                    toute la documentation
-docs/membres/            un README par membre
+docs/membres/            une fiche par membre, et le contrat du niveau 2
 ```
 
 | Fichier Java | Rôle | Qui le modifie |
 |---|---|---|
 | `Tag.java` | la liste des types de tokens (`AGENT`, `ID`, `LBRACE`...) | personne |
 | `Token.java` | un token : type + texte + ligne + colonne | personne |
-| `Lexer.java` | découpe le texte en tokens | déjà fait |
+| `Lexer.java` | découpe le texte en tokens | commun |
 | `SyntaxTree.java` | les classes de l'arbre : **le contrat commun** | on prévient les autres avant de le changer |
 | `Parser.java` | une méthode par règle de grammaire, construit l'arbre | chacun dans ses méthodes |
 | `Semantic.java`, `SymbolTable.java` | les vérifications de sens | chacun dans sa zone |
@@ -103,9 +109,12 @@ docs/membres/            un README par membre
 
 ## 4. Prérequis, lancer, tester
 
-- **JDK 25** et **IntelliJ IDEA** (ou Maven 3.9+ en ligne de commande).
+- **JDK 11** et **IntelliJ IDEA** (ou Maven 3.6+ en ligne de commande). Le code est écrit en Java 11
+  (`maven.compiler.release` = 11) : pas de `record`, pas de `instanceof Type nom`, pas de `switch` avec `->`.
 - Ouvrir le dossier dans IntelliJ : *File > Open*, choisir le dossier du projet (celui qui contient
-  `pom.xml`), accepter « Open as Project ». IntelliJ charge Maven tout seul.
+  `pom.xml`), accepter « Open as Project ». IntelliJ charge Maven tout seul. Vérifier *File > Project
+  Structure > SDK* : un JDK 11.
+- **Python 3** seulement pour le runtime (facultatif).
 
 **Lancer les tests** : dans IntelliJ, clic sur le triangle vert à gauche d'une classe de test
 (par exemple `AgentTest`) ; ou en ligne de commande : `mvn test`.
@@ -120,49 +129,56 @@ Le résultat est écrit dans `generated/InitDestroy.py`. Dans IntelliJ : ouvrir 
 cliquer sur le triangle vert à côté de `main`, *Run*, puis *Modify Run Configuration* et écrire dans
 *Program arguments* : `examples/InitDestroy.sarl generated`.
 
+**Exécuter le Python généré** (facultatif, le professeur n'exige que la transpilation) :
+
+```bash
+python runtime/run.py generated/Integration.py ParentAgent
+python -m unittest discover -s runtime          # les 21 tests Python du runtime
+```
+
 ## 5. Où en est-on ?
 
-**Périmètre de cette semaine : `on Initialize` et `on Destroy` seulement.**
-Le reste (`uses Lifecycle`, `spawn`, `killMe`) viendra plus tard.
+**Le niveau 1 est terminé.** Toutes les parties sont implémentées et testées (42 tests Java, 21 tests
+Python), et `examples/Integration.sarl` se transpile puis s'exécute.
 
-| Membre | Fonctionnalité | Quand | README |
+| Membre | Fonctionnalité | État | Fiche |
 |---|---|---|---|
-| 1 | Agents (`agent A { }`), base du projet | **fait** | `docs/membres/README_MEMBRE_1.md` |
-| 2 | `uses Lifecycle`, `spawn` | plus tard | `docs/membres/README_MEMBRE_2.md` |
-| 3 | `on Initialize` | **cette semaine** | `docs/membres/README_MEMBRE_3.md` |
-| 4 | `on Destroy` (et `killMe` plus tard) | **cette semaine** | `docs/membres/README_MEMBRE_4.md` |
+| 1 | Agents (`agent A { }`), base du projet, classe `Agent` du runtime | **fait** | `docs/membres/README_MEMBRE_1.md` |
+| 2 | `uses Lifecycle`, `spawn(typeof(X), args...)`, création d'agent dans le runtime | **fait** | `docs/membres/README_MEMBRE_2.md` |
+| 3 | `on Initialize`, démarrage automatique dans le runtime | **fait** | `docs/membres/README_MEMBRE_3.md` |
+| 4 | `on Destroy` (garde `[true]` / `[false]`), `killMe`, arrêt propre dans le runtime | **fait** | `docs/membres/README_MEMBRE_4.md` |
 
-Déjà fait et commun : Lexer, Parser (agents, blocs, `info(...)`), arbre, Semantic (agents en double),
-générateur de base, tests `AgentTest` et `LexerTest`.
+Exemples (`examples/`) : `Empty.sarl`, `TwoAgents.sarl`, `InitDestroy.sarl`, `Integration.sarl`
+(les 4 membres), `KillMe.sarl` (garde et `killMe`). Tous se transpilent sans erreur.
 
-Les tests de `InitializeTest`, `DestroyTest` et `SpawnTest` sont marqués `@Disabled` : chaque membre
-les écrit, puis enlève `@Disabled`.
-
-Objectif de la semaine : `examples/InitDestroy.sarl` se transpile sans erreur, et les tests
-`InitializeTest` et `DestroyTest` passent. `examples/Integration.sarl` est la cible finale
-(avec `uses` et `spawn`) : il échoue pour l'instant, c'est normal.
+**Suite : niveaux 2 + 3** (`var`/`val`, `def`, `if`/`while`, expressions, collections, imports). Le contrat
+commun et les fiches sont dans `docs/membres/NIVEAU2_CONTRAT.md` et `NIVEAU2_MEMBRE_1.md` à `_4.md`.
+Le code du niveau 2 n'est pas encore écrit : on commence par la « PR 0 » du contrat.
 
 ### Décisions du groupe
 
-1. **Classe de base : `class A(Agent):`.** La fiche du Membre 1 l'impose. Le fichier généré commence
-   par `from sarl_runtime import Agent`. Le stub de `Agent` (attributs `id`, `state`, `runtime`) est
-   dans `runtime/sarl_runtime.py`.
-2. **Tests du runtime.** Les tests Java vérifient le **texte généré**. Le comportement exécuté
-   (démarrage, paramètres dans l'ordre, spawner, un seul appel du handler) est testé en Python dans
-   `runtime/` : `python3 -m unittest discover -s runtime`. Le runtime complet (spawn, stop) reste
-   à la charge des Membres 2 et 4.
+1. **Classe de base : `class A(Agent):`.** Le fichier généré commence par `from sarl_runtime import Agent`.
+2. **Tests.** Les tests Java vérifient le **texte généré**. Le comportement exécuté (démarrage, paramètres
+   dans l'ordre, UUID du parent, Destroy une seule fois, arrêt idempotent) est testé en Python dans
+   `runtime/` : `python -m unittest discover -s runtime`.
+3. **Java 11** pour tout le projet.
+4. **`spawn`** : seule la forme `spawn(typeof(Agent), arguments...)` est supportée ; les arguments arrivent
+   dans `occurrence.parameters`, pas dans le constructeur Python.
+5. **Garde de `on Destroy`** : seulement `[true]` et `[false]` au niveau 1 (une autre garde donne
+   `UNSUPPORTED_FEATURE`). `on Initialize` n'accepte pas de garde.
+6. **`uses` facultatif** pour `info`, `spawn` et `killMe` (simplification par rapport au vrai SARL).
 
 ## 6. Par où commencer ? L'ordre de lecture
 
 1. Ce README.
-2. **Le README de ton membre** (`docs/membres/`) : il te donne les étapes à suivre.
+2. **La fiche de ton membre** (`docs/membres/README_MEMBRE_n.md`) : ce qui est fait et les questions pour l'oral.
 3. `docs/EXPLICATION.md` : le pipeline expliqué.
 4. `docs/GRAMMAIRE.md` : les règles du langage accepté.
 5. `docs/ARBRE.md`, `docs/PARSER.md`, `docs/GENERATEUR.md`, `docs/SEMANTIC.md` : chaque étape du code.
 6. `docs/LEXER.md` et `docs/TABLE_LL1.md` : le lexer et le parser avec la méthode classique de la compilation
    (regex, NFA, DFA, FIRST, FOLLOW, table LL(1)). Utile pour comprendre la théorie derrière le projet.
-7. `docs/GUIDE_MEMBRES.md` : la vue d'ensemble de qui fait quoi.
-8. `docs/membres/README_MEMBRE_n.md` : les étapes détaillées pour chaque membre.
+7. `docs/GUIDE_MEMBRES.md` : la vue d'ensemble de qui a fait quoi.
+8. `docs/membres/NIVEAU2_CONTRAT.md` : la suite du projet.
 
 ## 7. Comment travailler en groupe (Git)
 
@@ -170,19 +186,19 @@ Chacun travaille sur **sa branche**, pour ne pas écraser le travail des autres 
 
 ```bash
 git clone <adresse-du-depot>
-git checkout -b membre3-initialize        # ta branche (adapter le nom)
+git checkout -b membre3-if-while          # ta branche (adapter le nom)
 # ... tu modifies tes méthodes, tu lances les tests ...
 git add .
-git commit -m "Membre 3 : on Initialize (parser, generateur, semantic, tests)"
-git push -u origin membre3-initialize
+git commit -m "Membre 3 : if et while (parser, generateur, semantic, tests)"
+git push -u origin membre3-if-while
 ```
 
 Puis, sur GitHub, ouvrir une *Pull Request* vers `main`. Un autre membre relit avant de fusionner.
 
 Pour éviter les conflits :
 - ne modifie que **tes** méthodes (elles portent la mention `MEMBRE n` ou `TODO Membre n`) ;
-- dans `Semantic.java`, écris ta vérification dans **ta propre méthode** (`checkInitialize`...) et
-  ajoute **une seule ligne** dans `checkAgent` ;
+- dans `Semantic.java`, écris ta vérification dans **ta propre méthode** (`checkInitialize`, `checkSpawn`...)
+  et ajoute **une seule ligne** dans `checkAgent` ;
 - ne change pas `SyntaxTree.java` sans prévenir le groupe.
 
 ## 8. Règles du groupe

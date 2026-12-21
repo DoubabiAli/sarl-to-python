@@ -40,14 +40,14 @@ Temps estimé : 4 à 5 h, lecture comprise.
 ## Étape 0 : préparer ton poste (15 min)
 
 1. La PR 0 doit être fusionnée (0a à 0d, contrat §10). Ta part est la **PR 0b** : `Tag.java` et `Lexer.java` (mots réservés, symboles, un `getOperator()` en diagramme de transition pour `==`, `!=`, `<=`, `>=`, `&&`, `||`, `->`) et le script `runtime/check_generated.py`, environ 1 h 30 à 2 h. `git checkout main`, `git pull`.
-2. `mvn test` : tout est vert (le terminal doit utiliser le JDK 25).
+2. `mvn test` : tout est vert (le terminal doit utiliser un JDK 11 ou plus récent ; le code reste en Java 11).
 3. `git checkout -b membre4-maps-imports`.
 
 ## Étape 1 : comprendre le projet (1 h)
 
 | # | Fichier | À comprendre |
 |---|---|---|
-| 1 | `docs/NIVEAU2_CONTRAT.md`, §2, 4, 6, 8 | la syntaxe des maps, des imports, et la décision `TreeMap` |
+| 1 | `docs/membres/NIVEAU2_CONTRAT.md`, §2, 4, 6, 8 | la syntaxe des maps, des imports, et la décision `TreeMap` |
 | 2 | `Parser.java`, `parse()` | c'est là qu'on lit le début d'un fichier : tes imports viennent avant `agent` |
 | 3 | `Semantic.java` : `typeOf` du Membre 2 | tu y branches `typeOfMapCall`, `typeOfMapLiteral` et la partie `HashMap`/`TreeMap` de `typeOfNew` |
 | 4 | `docs/SEMANTIC.md` | comment on signale une erreur à une position |

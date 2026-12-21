@@ -3,6 +3,7 @@
 
 from sarl_runtime import Agent
 from sarl_initialize import start
+from sarl_destroy import stop_agent
 
 
 class Runtime:
@@ -24,8 +25,14 @@ class Runtime:
 
         # Récupérer l'UUID du parent
         parent_id = spawner.id if spawner is not None else None
+        agent.parent_id = parent_id  # ajout fin du niveau 1 : l'agent garde l'UUID de son parent
 
         # Démarrer l'agent et transmettre les arguments
         start(agent, args, parent_id)
 
         return agent
+
+    # MEMBRE 4 : killMe -> self.runtime.stop(self) (voir sarl_destroy.py)
+    # IA : ajouté avec l'aide de Claude lors de la fin du niveau 1
+    def stop(self, agent):
+        return stop_agent(self, agent)

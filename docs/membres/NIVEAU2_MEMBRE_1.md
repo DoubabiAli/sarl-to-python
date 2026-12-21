@@ -42,7 +42,7 @@ des méthodes et les règles du Python généré. Cette fiche ne le répète pas
 ## Étape 0 : préparer ton poste (15 min)
 
 1. Le niveau 1 doit être fusionné dans `main` (voir contrat, §10). Puis : `git checkout main`, `git pull`.
-2. `mvn test` : tout est vert. (Dans le terminal, `JAVA_HOME` doit pointer sur le JDK 25.)
+2. `mvn test` : tout est vert. (Dans le terminal, `JAVA_HOME` doit pointer sur un JDK 11 ou plus récent ; le code reste en Java 11.)
 3. Branche de la PR 0 : `git checkout -b pr0-contrat-niveau2`.
 
 ## Étape 1 : ta part de la PR 0 (1 h 30)
@@ -239,7 +239,8 @@ private void generateConstructor(SyntaxTree.AgentNode agent) {
     ... line("def __init__(self, runtime=None):");
     indent++;
     line("super().__init__(runtime)");
-    for (member : agent.members()) if (member instanceof SyntaxTree.VarDecl field) {
+    for (member : agent.members()) if (member instanceof SyntaxTree.VarDecl) {
+        SyntaxTree.VarDecl field = (SyntaxTree.VarDecl) member;   // Java 11 : instanceof puis cast
         line("self." + pyName(field.name()) + " = " + (field.init() != null ? expression(field.init()) : defaultValue(field)));
     }
     indent--;

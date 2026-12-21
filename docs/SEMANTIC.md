@@ -26,7 +26,7 @@ syntaxique).
 - `declare(nom, symbole)` : ajoute un nom dans cette portée ;
 - `get(nom)` : cherche dans cette portée puis dans les portées englobantes ; `null` si absent.
 
-Dans ce projet il n'y a qu'une portée globale : elle contient les **noms des agents**.
+Au niveau 1 il n'y a qu'une portée globale : elle contient les **noms des agents** (genre `"agent"`).
 
 ## 3. Les deux passes
 
@@ -42,37 +42,46 @@ Pourquoi deux passes ? Pour qu'un agent puisse en créer un autre qui est décla
 le fichier. Si on vérifiait en lisant une seule fois de haut en bas, `ChildAgent` serait inconnu au
 moment du `spawn` dans `ParentAgent`.
 
-## 4. Ce qui reste à écrire : `checkAgent`
-
-La méthode `checkAgent(agent, global)` est vide, avec trois commentaires :
-
-| Membre | Règle | Code d'erreur |
-|---|---|---|
-| 2 | dans chaque corps de handler, `spawn(typeof(X))` doit viser un agent déclaré : `global.get("X") != null` | `UNKNOWN_AGENT_TYPE` |
-| 3 | au plus **un** `on Initialize` par agent | `DUPLICATE_HANDLER` |
-| 4 | au plus **un** `on Destroy` par agent | `DUPLICATE_HANDLER` |
-
-Forme générale pour compter (exemple pour `Initialize`) :
+## 4. `checkAgent` : une ligne par membre
 
 ```java
-int count = 0;
+private void checkAgent(SyntaxTree.AgentNode agent, SymbolTable global) {
+    checkInitialize(agent);       // MEMBRE 3
+    checkDestroy(agent);          // MEMBRE 4
+    // MEMBRE 2 : pour chaque instruction des handlers Initialize et Destroy : checkSpawn(instruction, global)
+    for (SyntaxTree.Node member : agent.members()) { ... checkSpawn(statement, global); ... }
+}
+```
+
+| Méthode | Membre | Règle | Code d'erreur |
+|---|---|---|---|
+| `checkInitialize` | 3 | au plus **un** `on Initialize` par agent | `DUPLICATE_HANDLER` |
+| `checkDestroy` | 4 | au plus **un** `on Destroy` par agent | `DUPLICATE_HANDLER` |
+| `checkSpawn(statement, global)` | 2 | dans chaque corps de handler, `spawn(typeof(X))` doit viser un agent déclaré : `global.get("X")` | `UNKNOWN_AGENT_TYPE` |
+
+Forme générale pour compter (`checkInitialize`, Java 11 : `instanceof` puis cast) :
+
+```java
+boolean found = false;
 for (SyntaxTree.Node member : agent.members()) {
-    if (member instanceof SyntaxTree.InitializeNode init) {
-        count++;
-        if (count > 1) {
+    if (member instanceof SyntaxTree.InitializeNode) {
+        SyntaxTree.InitializeNode init = (SyntaxTree.InitializeNode) member;
+        if (found) {
             diag.report(Diagnostics.Code.DUPLICATE_HANDLER, init.line(), init.column(),
-                    "l'agent " + agent.name() + " a plusieurs handlers on Initialize");
+                    "on Initialize est déclaré plusieurs fois dans l'agent " + agent.name());
+        } else {
+            found = true;
         }
     }
 }
 ```
 
-Pour `spawn`, on parcourt de la même façon les instructions de `init.body()` (et de
-`destroy.body()`), et on regarde celles qui sont des `SyntaxTree.SpawnStatement`.
+Pour `spawn`, la boucle de `checkAgent` parcourt les instructions de chaque `InitializeNode` et
+`DestroyNode` ; `checkSpawn` regarde si l'instruction est un `SpawnStatement` et cherche
+`spawn.agentType()` dans la table globale.
 
 ## 5. Règle de conduite
 
-Chacun écrit **sa** vérification dans `checkAgent`, à l'endroit marqué de son numéro de membre.
-Si trois personnes éditent la même méthode, Git signale des conflits : mettez chaque vérification
-dans une méthode privée séparée (`checkInitialize`, `checkDestroy`, `checkSpawn`) et appelez-la
-depuis `checkAgent`, sur une seule ligne chacun.
+Chaque vérification est dans **sa** méthode privée (`checkInitialize`, `checkDestroy`, `checkSpawn`),
+appelée depuis `checkAgent`. Ainsi, deux membres ne modifient jamais les mêmes
+lignes, et Git ne signale pas de conflit.

@@ -1,4 +1,4 @@
-// Objectif de la semaine : on Initialize et on Destroy (Membres 3 et 4)
+// on Initialize et on Destroy (Membres 3 et 4)
 agent StudentAgent {
 
     on Initialize {
