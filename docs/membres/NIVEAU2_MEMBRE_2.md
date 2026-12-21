@@ -39,7 +39,7 @@ Temps estimé : 6 à 8 h, lecture comprise. Ta partie est la plus **utilisée** 
 
 | # | Fichier | À comprendre |
 |---|---|---|
-| 1 | `docs/NIVEAU2_CONTRAT.md` (§2, 4, 6, 8) | les nœuds `BinaryOp`, `UnaryOp`, `Call`, `MemberCall` et les règles Python |
+| 1 | `docs/membres/NIVEAU2_CONTRAT.md` (§2, 4, 6, 8) | les nœuds `BinaryOp`, `UnaryOp`, `Call`, `MemberCall` et les règles Python |
 | 2 | `docs/PARSER.md` | descente récursive : une méthode par règle |
 | 3 | `docs/TABLE_LL1.md` | FIRST et FOLLOW : pourquoi une règle d'expression ne doit pas être récursive à gauche |
 | 4 | `Parser.java`, `parseExpression()` actuelle | elle lit un nombre, une chaîne ou un nom : tu la remplaces |

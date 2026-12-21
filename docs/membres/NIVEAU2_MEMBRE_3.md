@@ -57,7 +57,7 @@ dans la PR 0 par le Membre 1. Tu ne modifies pas `SyntaxTree.java`.
 
 | # | Fichier | À comprendre |
 |---|---|---|
-| 1 | `docs/NIVEAU2_CONTRAT.md`, §2, 4, 8 | la syntaxe de `if`/`while`, des collections, et ce qu'il faut générer |
+| 1 | `docs/membres/NIVEAU2_CONTRAT.md`, §2, 4, 8 | la syntaxe de `if`/`while`, des collections, et ce qu'il faut générer |
 | 2 | `Parser.java` : `parseBlock()` | elle lit `{ ... }` : **tu la réutilises** pour les corps de `if` et de `while` |
 | 3 | `PythonGenerator.java` : `generateBlock()` | elle écrit un corps (avec `pass` si vide) : tu la réutilises |
 | 4 | `Semantic.java` : `checkBlock`, `checkStatement` | un bloc ouvre une **portée** ; ton `if` appelle `checkBlock` |

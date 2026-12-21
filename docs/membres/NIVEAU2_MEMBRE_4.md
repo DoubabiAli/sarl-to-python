@@ -47,7 +47,7 @@ Temps estimé : 4 à 5 h, lecture comprise.
 
 | # | Fichier | À comprendre |
 |---|---|---|
-| 1 | `docs/NIVEAU2_CONTRAT.md`, §2, 4, 6, 8 | la syntaxe des maps, des imports, et la décision `TreeMap` |
+| 1 | `docs/membres/NIVEAU2_CONTRAT.md`, §2, 4, 6, 8 | la syntaxe des maps, des imports, et la décision `TreeMap` |
 | 2 | `Parser.java`, `parse()` | c'est là qu'on lit le début d'un fichier : tes imports viennent avant `agent` |
 | 3 | `Semantic.java` : `typeOf` du Membre 2 | tu y branches `typeOfMapCall`, `typeOfMapLiteral` et la partie `HashMap`/`TreeMap` de `typeOfNew` |
 | 4 | `docs/SEMANTIC.md` | comment on signale une erreur à une position |
