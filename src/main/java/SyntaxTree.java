@@ -223,4 +223,276 @@ public final class SyntaxTree {
             return name;
         }
     }
+
+    // =====================================================================================
+    //  NIVEAU 2 : nœuds du contrat (docs/membres/NIVEAU2_CONTRAT.md, §4)
+    //  PROVISOIRE : ces nœuds appartiennent à la PR 0a du Membre 1. Ils sont écrits ici avec
+    //  exactement les noms et les champs du contrat pour que le Membre 3 puisse avancer ;
+    //  à aligner avec la version du Membre 1 quand sa PR arrive.
+    //  IA : écrits avec l'aide de Claude.
+    // =====================================================================================
+
+    /** Un type : nom + arguments génériques. int, String, List<Integer>, Map<String, List<Integer>>... */
+    public static final class TypeRef extends Located {
+        private final String name;
+        private final List<TypeRef> arguments;
+
+        public TypeRef(String name, List<TypeRef> arguments, int line, int column) {
+            super(line, column);
+            this.name = name;
+            this.arguments = Collections.unmodifiableList(arguments);
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public List<TypeRef> arguments() {
+            return arguments;
+        }
+
+        @Override
+        public String toString() {
+            if (arguments.isEmpty()) return name;
+            StringBuilder sb = new StringBuilder(name).append('<');
+            for (int i = 0; i < arguments.size(); i++) {
+                if (i > 0) sb.append(", ");
+                sb.append(arguments.get(i));
+            }
+            return sb.append('>').toString();
+        }
+    }
+
+    /** var x : int = 0   /   val nom = "Max"   (type et init peuvent valoir null)  (Membre 1) */
+    public static final class VarDecl extends Located implements Statement {
+        private final boolean mutable;
+        private final String name;
+        private final TypeRef type;
+        private final Expression init;
+
+        public VarDecl(boolean mutable, String name, TypeRef type, Expression init, int line, int column) {
+            super(line, column);
+            this.mutable = mutable;
+            this.name = name;
+            this.type = type;
+            this.init = init;
+        }
+
+        public boolean mutable() {
+            return mutable;
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public TypeRef type() {
+            return type;
+        }
+
+        public Expression init() {
+            return init;
+        }
+    }
+
+    /** x = valeur  (Membre 1) */
+    public static final class Assign extends Located implements Statement {
+        private final Expression target;
+        private final Expression value;
+
+        public Assign(Expression target, Expression value, int line, int column) {
+            super(line, column);
+            this.target = target;
+            this.value = value;
+        }
+
+        public Expression target() {
+            return target;
+        }
+
+        public Expression value() {
+            return value;
+        }
+    }
+
+    /** a + b, i < 3, x && y : op est le texte SARL de l'opérateur ("+", "&&"...)  (Membre 2) */
+    public static final class BinaryOp extends Located implements Expression {
+        private final String op;
+        private final Expression left;
+        private final Expression right;
+
+        public BinaryOp(String op, Expression left, Expression right, int line, int column) {
+            super(line, column);
+            this.op = op;
+            this.left = left;
+            this.right = right;
+        }
+
+        public String op() {
+            return op;
+        }
+
+        public Expression left() {
+            return left;
+        }
+
+        public Expression right() {
+            return right;
+        }
+    }
+
+    /** !x ou -x  (Membre 2) */
+    public static final class UnaryOp extends Located implements Expression {
+        private final String op;
+        private final Expression operand;
+
+        public UnaryOp(String op, Expression operand, int line, int column) {
+            super(line, column);
+            this.op = op;
+            this.operand = operand;
+        }
+
+        public String op() {
+            return op;
+        }
+
+        public Expression operand() {
+            return operand;
+        }
+    }
+
+    /** liste.add(3), map.get("a") : receveur . nom ( arguments )  (Membre 2 ; traduit par M3 et M4) */
+    public static final class MemberCall extends Located implements Expression {
+        private final Expression receiver;
+        private final String name;
+        private final List<Expression> arguments;
+
+        public MemberCall(Expression receiver, String name, List<Expression> arguments, int line, int column) {
+            super(line, column);
+            this.receiver = receiver;
+            this.name = name;
+            this.arguments = Collections.unmodifiableList(arguments);
+        }
+
+        public Expression receiver() {
+            return receiver;
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public List<Expression> arguments() {
+            return arguments;
+        }
+    }
+
+    /** Une expression utilisée comme instruction : liste.add(1)  (Membre 2) */
+    public static final class ExprStatement extends Located implements Statement {
+        private final Expression expression;
+
+        public ExprStatement(Expression expression, int line, int column) {
+            super(line, column);
+            this.expression = expression;
+        }
+
+        public Expression expression() {
+            return expression;
+        }
+    }
+
+    /** if (condition) { ... } else { ... } ; elseBody est vide s'il n'y a pas de else  (Membre 3) */
+    public static final class IfStatement extends Located implements Statement {
+        private final Expression condition;
+        private final List<Statement> thenBody;
+        private final List<Statement> elseBody;
+
+        public IfStatement(Expression condition, List<Statement> thenBody, List<Statement> elseBody,
+                           int line, int column) {
+            super(line, column);
+            this.condition = condition;
+            this.thenBody = Collections.unmodifiableList(thenBody);
+            this.elseBody = Collections.unmodifiableList(elseBody);
+        }
+
+        public Expression condition() {
+            return condition;
+        }
+
+        public List<Statement> thenBody() {
+            return thenBody;
+        }
+
+        public List<Statement> elseBody() {
+            return elseBody;
+        }
+    }
+
+    /** while (condition) { ... }  (Membre 3) */
+    public static final class WhileStatement extends Located implements Statement {
+        private final Expression condition;
+        private final List<Statement> body;
+
+        public WhileStatement(Expression condition, List<Statement> body, int line, int column) {
+            super(line, column);
+            this.condition = condition;
+            this.body = Collections.unmodifiableList(body);
+        }
+
+        public Expression condition() {
+            return condition;
+        }
+
+        public List<Statement> body() {
+            return body;
+        }
+    }
+
+    /** #[1, 2]  (Membre 3) */
+    public static final class ListLiteral extends Located implements Expression {
+        private final List<Expression> elements;
+
+        public ListLiteral(List<Expression> elements, int line, int column) {
+            super(line, column);
+            this.elements = Collections.unmodifiableList(elements);
+        }
+
+        public List<Expression> elements() {
+            return elements;
+        }
+    }
+
+    /** #{1, 2}  (Membre 3) */
+    public static final class SetLiteral extends Located implements Expression {
+        private final List<Expression> elements;
+
+        public SetLiteral(List<Expression> elements, int line, int column) {
+            super(line, column);
+            this.elements = Collections.unmodifiableList(elements);
+        }
+
+        public List<Expression> elements() {
+            return elements;
+        }
+    }
+
+    /** new ArrayList<Integer>()  (parser : Membre 3 ; vérification : M3 pour ArrayList/HashSet, M4 pour les maps) */
+    public static final class NewObject extends Located implements Expression {
+        private final TypeRef type;
+        private final List<Expression> arguments;
+
+        public NewObject(TypeRef type, List<Expression> arguments, int line, int column) {
+            super(line, column);
+            this.type = type;
+            this.arguments = Collections.unmodifiableList(arguments);
+        }
+
+        public TypeRef type() {
+            return type;
+        }
+
+        public List<Expression> arguments() {
+            return arguments;
+        }
+    }
 }

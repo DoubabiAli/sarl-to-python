@@ -14,12 +14,30 @@ public final class SymbolTable {
         private final String kind;
         private final int line;
         private final int column;
+        // niveau 2 (contrat, §5) : PROVISOIRE, à aligner avec la PR 0a du Membre 1
+        private final SyntaxTree.TypeRef type;   // null si inconnu (agent, ou erreur déjà signalée)
+        private final boolean mutable;           // var : true ; val : false
 
         public Symbol(String lexeme, String kind, int line, int column) {
+            this(lexeme, kind, line, column, null, false);
+        }
+
+        public Symbol(String lexeme, String kind, int line, int column,
+                      SyntaxTree.TypeRef type, boolean mutable) {
             this.lexeme = lexeme;
             this.kind = kind;
             this.line = line;
             this.column = column;
+            this.type = type;
+            this.mutable = mutable;
+        }
+
+        public SyntaxTree.TypeRef type() {
+            return type;
+        }
+
+        public boolean mutable() {
+            return mutable;
         }
 
         public String lexeme() {
@@ -57,6 +75,11 @@ public final class SymbolTable {
             if (symbol != null) return symbol;
         }
         return null;
+    }
+
+    /** Cherche seulement dans CETTE portée (pour les doublons). Niveau 2, contrat §5. */
+    public Symbol getLocal(String identifier) {
+        return table.get(identifier);
     }
 
     public SymbolTable openContext() {
