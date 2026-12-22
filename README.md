@@ -153,7 +153,7 @@ Exemples (`examples/`) : `Empty.sarl`, `TwoAgents.sarl`, `InitDestroy.sarl`, `In
 
 **Suite : niveaux 2 + 3** (`var`/`val`, `def`, `if`/`while`, expressions, collections, imports). Le contrat
 commun et les fiches sont dans `docs/membres/NIVEAU2_CONTRAT.md` et `NIVEAU2_MEMBRE_1.md` à `_4.md`.
-Le code du niveau 2 n'est pas encore écrit : on commence par la « PR 0 » du contrat.
+Avancement : PR 0b (Membre 4, Lexer) fusionnée ; PR 0d et mission du Membre 3 (`if` / `while`, `List` / `Set`) sur la branche `membre3-controle-collections`. Tableau à jour : `NIVEAU2_CONTRAT.md`, §10.
 
 ### Décisions du groupe
 

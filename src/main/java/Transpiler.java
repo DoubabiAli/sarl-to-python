@@ -49,13 +49,15 @@ public final class Transpiler {
 
         List<Token> tokens = new Lexer(source, diag).tokenize();
         SyntaxTree.ProgramNode program = new Parser(tokens, diag).parse();
+        // Niveau 2 (PR 0d) : le Semantic note les types dans TypeInfo, le Générateur les relit
+        TypeInfo info = new TypeInfo();
         if (!diag.hasErrors()) {
-            new Semantic(diag).analyze(program);
+            new Semantic(diag, info).analyze(program);
         }
         if (diag.hasErrors()) {
             return new Result(null, diag.all());
         }
-        String python = new PythonGenerator(diag).generate(program);
+        String python = new PythonGenerator(diag, info).generate(program);
         return new Result(diag.hasErrors() ? null : python, diag.all());
     }
 

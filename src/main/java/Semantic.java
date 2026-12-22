@@ -1,18 +1,32 @@
+import java.util.List;
+
 /**
  * Analyse sémantique.
- * La syntaxe est correcte ; on vérifie maintenant le SENS : noms déclarés, doublons...
+ * La syntaxe est correcte ; on vérifie maintenant le SENS : noms déclarés, doublons, types...
  * On le fait en 2 passes pour qu'un agent puisse en créer un autre déclaré plus bas dans le fichier.
+ *
+ * Niveau 2 (PR 0d, Membre 3) : chaque corps de handler est vérifié par checkBlock, qui ouvre une
+ * portée et appelle checkStatement sur chaque instruction. Le type de chaque expression est noté
+ * dans TypeInfo, que le PythonGenerator relit (par exemple pour choisir append ou add).
  */
 public final class Semantic {
 
     private final Diagnostics diag;
+    private final TypeInfo info;
+    /** La portée globale (les agents) : gardée pour checkSpawn, appelé depuis checkStatement. */
+    private SymbolTable global;
+
+    public Semantic(Diagnostics diag, TypeInfo info) {
+        this.diag = diag;
+        this.info = info;
+    }
 
     public Semantic(Diagnostics diag) {
-        this.diag = diag;
+        this(diag, new TypeInfo());
     }
 
     public void analyze(SyntaxTree.ProgramNode program) {
-        SymbolTable global = new SymbolTable(null);
+        global = new SymbolTable(null);
 
         // Passe 1 (MEMBRE 1) : déclarer tous les agents
         for (SyntaxTree.AgentNode agent : program.agents()) {
@@ -31,29 +45,445 @@ public final class Semantic {
         }
     }
 
+    // =====================================================================================
+    //  PR 0d (Membre 3) : parcours d'un agent, des blocs et des instructions
+    // =====================================================================================
+
+    // IA : parcours écrit avec l'aide de Claude, relu et expliqué par Ali (Membre 3)
     private void checkAgent(SyntaxTree.AgentNode agent, SymbolTable global) {
         checkInitialize(agent);       // MEMBRE 3 : au plus UN on Initialize par agent
         checkDestroy(agent);          // MEMBRE 4 : au plus UN on Destroy par agent
 
-        // MEMBRE 2 : dans chaque corps de handler, spawn(typeof(X)) doit viser un agent déclaré
-        // IA : vérification des spawn dans les handlers
+        SymbolTable agentScope = global.openContext();
+
+        // Passe A (MEMBRE 1) : déclarer champs et méthodes de l'agent dans sa portée
+        declareMembers(agent, agentScope);
+
+        // Passe B : vérifier chaque corps de handler. checkStatement vérifie aussi les spawn
+        // (MEMBRE 2 : checkSpawn), y compris ceux qui sont dans un if ou un while.
         for (SyntaxTree.Node member : agent.members()) {
-
             if (member instanceof SyntaxTree.InitializeNode) {
-                SyntaxTree.InitializeNode init = (SyntaxTree.InitializeNode) member; // Java 11 : cast
-                for (SyntaxTree.Statement statement : init.body()) {
-                    checkSpawn(statement, global);
-                }
-            }
-
-            if (member instanceof SyntaxTree.DestroyNode) {
+                checkBlock(((SyntaxTree.InitializeNode) member).body(), agentScope);
+            } else if (member instanceof SyntaxTree.DestroyNode) {
                 SyntaxTree.DestroyNode destroy = (SyntaxTree.DestroyNode) member;
-                for (SyntaxTree.Statement statement : destroy.body()) {
-                    checkSpawn(statement, global);
+                if (destroy.guard() != null) {
+                    typeOf(destroy.guard(), agentScope); // [true] / [false]
                 }
+                checkBlock(destroy.body(), agentScope);
             }
         }
     }
+
+    /** Un bloc { ... } ouvre une portée : une variable déclarée dedans n'existe plus après. */
+    private void checkBlock(List<SyntaxTree.Statement> body, SymbolTable scope) {
+        SymbolTable inner = scope.openContext();
+        for (SyntaxTree.Statement statement : body) {
+            checkStatement(statement, inner);
+        }
+    }
+
+    /** Aiguillage : une méthode par sorte d'instruction, chacune chez son propriétaire. */
+    private void checkStatement(SyntaxTree.Statement statement, SymbolTable scope) {
+        if (statement instanceof SyntaxTree.InfoStatement) {
+            checkInfo((SyntaxTree.InfoStatement) statement, scope);
+        } else if (statement instanceof SyntaxTree.SpawnStatement) {
+            for (SyntaxTree.Expression argument : ((SyntaxTree.SpawnStatement) statement).arguments()) {
+                requireValue(typeOf(argument, scope), argument);
+            }
+            checkSpawn(statement, global);                                          // Membre 2
+        } else if (statement instanceof SyntaxTree.KillMeStatement) {
+            // rien à vérifier                                                       // Membre 4
+        } else if (statement instanceof SyntaxTree.VarDecl) {
+            checkVarDecl((SyntaxTree.VarDecl) statement, scope);                    // Membre 1
+        } else if (statement instanceof SyntaxTree.Assign) {
+            checkAssign((SyntaxTree.Assign) statement, scope);                      // Membre 1
+        } else if (statement instanceof SyntaxTree.ExprStatement) {
+            checkExprStatement((SyntaxTree.ExprStatement) statement, scope);        // Membre 2
+        } else if (statement instanceof SyntaxTree.IfStatement) {
+            checkIf((SyntaxTree.IfStatement) statement, scope);                     // Membre 3
+        } else if (statement instanceof SyntaxTree.WhileStatement) {
+            checkWhile((SyntaxTree.WhileStatement) statement, scope);               // Membre 3
+        } else {
+            diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, statement.line(), statement.column(),
+                    "vérification non écrite pour " + statement.getClass().getSimpleName());
+        }
+    }
+
+    /** info(...) : une valeur simple ; une collection est refusée (affichage différent en Python). */
+    private void checkInfo(SyntaxTree.InfoStatement statement, SymbolTable scope) {
+        SyntaxTree.TypeRef type = typeOf(statement.message(), scope);
+        if (requireValue(type, statement.message()) && type != null
+                && (Types.isList(type) || Types.isSet(type) || Types.isMap(type))) {
+            diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, statement.message().line(),
+                    statement.message().column(), "info(...) n'accepte pas une collection");
+        }
+    }
+
+    // =====================================================================================
+    //  MEMBRE 1 (PROVISOIRE) : déclarations, affectations, noms, valeurs
+    //  Écrit par le Membre 3 avec les noms du contrat pour pouvoir avancer ; à remplacer par la PR du
+    //  Membre 1. IA : écrit avec l'aide de Claude.
+    // =====================================================================================
+
+    private void declareMembers(SyntaxTree.AgentNode agent, SymbolTable agentScope) {
+        // les champs (var / val) et les méthodes (def) d'agent ne sont pas encore lus par le Parser
+    }
+
+    private void checkVarDecl(SyntaxTree.VarDecl decl, SymbolTable scope) {
+        // Python n'a qu'une portée par méthode : pas deux variables locales du même nom (contrat §5)
+        SymbolTable.Symbol existing = scope.get(decl.name());
+        if (existing != null && ("local".equals(existing.kind()) || "param".equals(existing.kind()))) {
+            diag.report(Diagnostics.Code.DUPLICATE_DECLARATION, decl.line(), decl.column(),
+                    "la variable " + decl.name() + " est déjà déclarée");
+        }
+        SyntaxTree.TypeRef valueType = null;
+        if (decl.init() != null) {
+            valueType = typeOf(decl.init(), scope);
+            if (!requireValue(valueType, decl.init())) valueType = null;
+        } else if (!decl.mutable()) {
+            diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, decl.line(), decl.column(),
+                    "val " + decl.name() + " doit recevoir une valeur");
+        }
+        SyntaxTree.TypeRef type = decl.type();
+        if (type != null && valueType != null && !Types.isAssignable(type, valueType)) {
+            diag.report(Diagnostics.Code.TYPE_MISMATCH, decl.init().line(), decl.init().column(),
+                    "impossible de mettre un " + valueType + " dans " + decl.name() + " : " + type);
+        }
+        if (type == null) type = valueType;
+        if (type == null && decl.init() == null) {
+            diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, decl.line(), decl.column(),
+                    "type non déductible pour " + decl.name() + " : écrire son type ou une valeur");
+        }
+        scope.declare(decl.name(), new SymbolTable.Symbol(decl.name(), "local", decl.line(), decl.column(),
+                type, decl.mutable()));
+        info.setKind(decl, "local");
+    }
+
+    private void checkAssign(SyntaxTree.Assign assign, SymbolTable scope) {
+        SyntaxTree.TypeRef valueType = typeOf(assign.value(), scope);
+        boolean hasValue = requireValue(valueType, assign.value());
+        if (!(assign.target() instanceof SyntaxTree.VariableRef)) {
+            return; // déjà signalé par le Parser
+        }
+        SyntaxTree.VariableRef target = (SyntaxTree.VariableRef) assign.target();
+        SymbolTable.Symbol symbol = resolveName(target, scope);
+        if (symbol == null) return;
+        if (!symbol.mutable()) {
+            diag.report(Diagnostics.Code.IMMUTABLE_ASSIGNMENT, target.line(), target.column(),
+                    target.name() + " est déclarée avec val : on ne peut pas la modifier");
+        }
+        if (hasValue && symbol.type() != null && valueType != null
+                && !Types.isAssignable(symbol.type(), valueType)) {
+            diag.report(Diagnostics.Code.TYPE_MISMATCH, assign.value().line(), assign.value().column(),
+                    "impossible de mettre un " + valueType + " dans " + target.name() + " : " + symbol.type());
+        }
+    }
+
+    /** Cherche un nom ; null (et UNKNOWN_SYMBOL) s'il n'est pas déclaré. */
+    private SymbolTable.Symbol resolveName(SyntaxTree.VariableRef ref, SymbolTable scope) {
+        SymbolTable.Symbol symbol = scope.get(ref.name());
+        if (symbol == null || "agent".equals(symbol.kind())) {
+            diag.report(Diagnostics.Code.UNKNOWN_SYMBOL, ref.line(), ref.column(),
+                    "nom inconnu : " + ref.name());
+            return null;
+        }
+        info.setKind(ref, symbol.kind());
+        return symbol;
+    }
+
+    /** void (add, put) n'a pas de valeur : l'utiliser comme valeur est refusé. Retourne false dans ce cas. */
+    private boolean requireValue(SyntaxTree.TypeRef type, SyntaxTree.Node node) {
+        if (Types.isVoid(type)) {
+            diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, node.line(), node.column(),
+                    "valeur de retour de add/put non supportée : les utiliser seulement comme instruction");
+            return false;
+        }
+        return true;
+    }
+
+    // =====================================================================================
+    //  MEMBRE 2 (PROVISOIRE) : types des expressions, instruction-expression
+    //  Écrit par le Membre 3 avec les noms du contrat pour pouvoir avancer ; à remplacer par la PR du
+    //  Membre 2. IA : écrit avec l'aide de Claude.
+    // =====================================================================================
+
+    /** Seuls les appels (liste.add(1)...) peuvent servir d'instruction. */
+    private void checkExprStatement(SyntaxTree.ExprStatement statement, SymbolTable scope) {
+        if (!(statement.expression() instanceof SyntaxTree.MemberCall)) {
+            diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, statement.line(), statement.column(),
+                    "cette expression ne fait rien : seul un appel peut servir d'instruction");
+        }
+        typeOf(statement.expression(), scope); // void accepté ici : c'est une instruction
+    }
+
+    /** Le type d'une expression (null si inconnu : l'erreur est déjà signalée). Noté dans TypeInfo. */
+    private SyntaxTree.TypeRef typeOf(SyntaxTree.Expression expression, SymbolTable scope) {
+        SyntaxTree.TypeRef type = computeType(expression, scope);
+        info.setType(expression, type);
+        return type;
+    }
+
+    private SyntaxTree.TypeRef computeType(SyntaxTree.Expression e, SymbolTable scope) {
+        if (e instanceof SyntaxTree.StringLiteral) return Types.STRING;
+        if (e instanceof SyntaxTree.NumberLiteral) {
+            return ((SyntaxTree.NumberLiteral) e).text().contains(".") ? Types.DOUBLE : Types.INT;
+        }
+        if (e instanceof SyntaxTree.BooleanLiteral) return Types.BOOLEAN;
+        if (e instanceof SyntaxTree.VariableRef) {
+            SymbolTable.Symbol symbol = resolveName((SyntaxTree.VariableRef) e, scope);
+            return symbol == null ? null : symbol.type();
+        }
+        if (e instanceof SyntaxTree.BinaryOp) return typeOfBinary((SyntaxTree.BinaryOp) e, scope);
+        if (e instanceof SyntaxTree.UnaryOp) return typeOfUnary((SyntaxTree.UnaryOp) e, scope);
+        if (e instanceof SyntaxTree.MemberCall) return typeOfMemberCall((SyntaxTree.MemberCall) e, scope);
+        if (e instanceof SyntaxTree.ListLiteral) {
+            return typeOfCollectionLiteral(((SyntaxTree.ListLiteral) e).elements(), "ImmutableList", scope);
+        }
+        if (e instanceof SyntaxTree.SetLiteral) {
+            return typeOfCollectionLiteral(((SyntaxTree.SetLiteral) e).elements(), "ImmutableSet", scope);
+        }
+        if (e instanceof SyntaxTree.NewObject) return typeOfNew((SyntaxTree.NewObject) e, scope);
+        diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, e.line(), e.column(),
+                "type non calculé pour " + e.getClass().getSimpleName());
+        return null;
+    }
+
+    private SyntaxTree.TypeRef typeOfBinary(SyntaxTree.BinaryOp node, SymbolTable scope) {
+        SyntaxTree.TypeRef left = typeOf(node.left(), scope);
+        SyntaxTree.TypeRef right = typeOf(node.right(), scope);
+        if (!requireValue(left, node.left()) || !requireValue(right, node.right())) return null;
+        if (left == null || right == null) return null;
+        switch (node.op()) {
+            case "+":
+                if (Types.isString(left) && Types.isString(right)) return Types.STRING;
+                if (Types.isNumeric(left) && Types.isNumeric(right)) return numericResult(left, right);
+                return mismatch(node, "'+' attend deux nombres ou deux String (pas " + left + " et " + right + ")");
+            case "-":
+            case "*":
+            case "/":
+                if (Types.isNumeric(left) && Types.isNumeric(right)) return numericResult(left, right);
+                return mismatch(node, "'" + node.op() + "' attend deux nombres");
+            case "<":
+            case ">":
+            case "<=":
+            case ">=":
+                if (Types.isNumeric(left) && Types.isNumeric(right)) return Types.BOOLEAN;
+                return mismatch(node, "'" + node.op() + "' compare deux nombres");
+            case "==":
+            case "!=":
+                if ((Types.isNumeric(left) && Types.isNumeric(right))
+                        || Types.isAssignable(left, right) || Types.isAssignable(right, left)) {
+                    return Types.BOOLEAN;
+                }
+                return mismatch(node, "'" + node.op() + "' compare deux valeurs du même type");
+            case "&&":
+            case "||":
+                if (Types.isBoolean(left) && Types.isBoolean(right)) return Types.BOOLEAN;
+                return mismatch(node, "'" + node.op() + "' attend deux boolean");
+            default:
+                diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, node.line(), node.column(),
+                        "opérateur non supporté : " + node.op());
+                return null;
+        }
+    }
+
+    private SyntaxTree.TypeRef typeOfUnary(SyntaxTree.UnaryOp node, SymbolTable scope) {
+        SyntaxTree.TypeRef operand = typeOf(node.operand(), scope);
+        if (!requireValue(operand, node.operand()) || operand == null) return null;
+        if (node.op().equals("!")) {
+            return Types.isBoolean(operand) ? Types.BOOLEAN : mismatch(node, "'!' attend un boolean");
+        }
+        return Types.isNumeric(operand) ? Types.unbox(operand) : mismatch(node, "'-' attend un nombre");
+    }
+
+    private static SyntaxTree.TypeRef numericResult(SyntaxTree.TypeRef left, SyntaxTree.TypeRef right) {
+        return Types.isInt(left) && Types.isInt(right) ? Types.INT : Types.DOUBLE;
+    }
+
+    private SyntaxTree.TypeRef mismatch(SyntaxTree.Node node, String message) {
+        diag.report(Diagnostics.Code.TYPE_MISMATCH, node.line(), node.column(), message);
+        return null;
+    }
+
+    /** receveur.méthode(...) : le type du receveur décide qui vérifie (contrat §6). */
+    private SyntaxTree.TypeRef typeOfMemberCall(SyntaxTree.MemberCall call, SymbolTable scope) {
+        SyntaxTree.TypeRef receiver = typeOf(call.receiver(), scope);
+        if (!requireValue(receiver, call.receiver()) || receiver == null) return null;
+        if (Types.isList(receiver) || Types.isSet(receiver)) {
+            return typeOfListSetCall(call, receiver, scope);                         // Membre 3
+        }
+        if (Types.isMap(receiver)) {
+            return typeOfMapCall(call, receiver, scope);                             // Membre 4
+        }
+        diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, call.line(), call.column(),
+                "méthode " + call.name() + " non supportée sur le type " + receiver);
+        return null;
+    }
+
+    // =====================================================================================
+    //  MEMBRE 3 : if / while, collections List et Set
+    // =====================================================================================
+
+    // IA : écrit avec l'aide de Claude, relu et expliqué par Ali (Membre 3)
+    private void checkIf(SyntaxTree.IfStatement node, SymbolTable scope) {
+        checkCondition(node.condition(), "if", scope);
+        checkBlock(node.thenBody(), scope);   // chaque corps ouvre sa propre portée
+        checkBlock(node.elseBody(), scope);
+    }
+
+    // IA : écrit avec l'aide de Claude, relu et expliqué par Ali (Membre 3)
+    private void checkWhile(SyntaxTree.WhileStatement node, SymbolTable scope) {
+        checkCondition(node.condition(), "while", scope);
+        checkBlock(node.body(), scope);
+    }
+
+    /** La condition d'un if / while doit être un boolean (if (1) {...} est refusé). */
+    private void checkCondition(SyntaxTree.Expression condition, String keyword, SymbolTable scope) {
+        SyntaxTree.TypeRef type = typeOf(condition, scope);
+        if (requireValue(type, condition) && type != null && !Types.isBoolean(type)) {
+            diag.report(Diagnostics.Code.TYPE_MISMATCH, condition.line(), condition.column(),
+                    "la condition d'un " + keyword + " doit être un boolean (trouvé " + type + ")");
+        }
+    }
+
+    /**
+     * #[a, b] -> ImmutableList<T> ; #{a, b} -> ImmutableSet<T>, où T est le type du premier élément.
+     * Les littéraux SARL sont immuables : on peut les lire, pas y ajouter (contrat §5).
+     */
+    // IA : écrit avec l'aide de Claude, relu et expliqué par Ali (Membre 3)
+    private SyntaxTree.TypeRef typeOfCollectionLiteral(List<SyntaxTree.Expression> elements, String kind,
+                                                       SymbolTable scope) {
+        SyntaxTree.TypeRef elementType = null;
+        boolean ok = true;
+        for (SyntaxTree.Expression element : elements) {
+            SyntaxTree.TypeRef type = typeOf(element, scope);
+            if (!requireValue(type, element) || type == null) {
+                ok = false;
+            } else if (elementType == null) {
+                elementType = type;
+            } else if (!Types.isAssignable(elementType, type)) {
+                diag.report(Diagnostics.Code.TYPE_MISMATCH, element.line(), element.column(),
+                        "tous les éléments doivent avoir le même type (" + elementType + " attendu, trouvé "
+                                + type + ")");
+                ok = false;
+            }
+        }
+        return ok && elementType != null ? Types.of(kind, elementType) : null;
+    }
+
+    /** new ArrayList<T>() et new HashSet<T>() ; les maps sont vérifiées par le Membre 4. */
+    // IA : écrit avec l'aide de Claude, relu et expliqué par Ali (Membre 3)
+    private SyntaxTree.TypeRef typeOfNew(SyntaxTree.NewObject node, SymbolTable scope) {
+        SyntaxTree.TypeRef type = node.type();
+        switch (type.name()) {
+            case "ArrayList":
+            case "HashSet":
+                if (type.arguments().size() != 1) {
+                    diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, node.line(), node.column(),
+                            "new " + type.name() + " demande un type d'élément : new " + type.name() + "<T>()");
+                    return null;
+                }
+                if (!node.arguments().isEmpty()) {
+                    diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, node.line(), node.column(),
+                            "new " + type.name() + "<T>() s'écrit sans argument");
+                    return null;
+                }
+                return type;
+            case "HashMap":
+            case "TreeMap":
+                return typeOfNewMap(node, scope);                                    // Membre 4
+            default:
+                diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, node.line(), node.column(),
+                        "new " + type.name() + " n'est pas supporté");
+                return null;
+        }
+    }
+
+    /**
+     * Opérations sur une liste ou un ensemble : add, get, size, contains (contrat, table de la fiche).
+     * Retourne le type du résultat (void pour add), ou null si erreur.
+     */
+    // IA : écrit avec l'aide de Claude, relu et expliqué par Ali (Membre 3)
+    private SyntaxTree.TypeRef typeOfListSetCall(SyntaxTree.MemberCall call, SyntaxTree.TypeRef receiver,
+                                                 SymbolTable scope) {
+        boolean list = Types.isList(receiver);
+        SyntaxTree.TypeRef element = Types.elementType(receiver);
+        switch (call.name()) {
+            case "add":
+                if (Types.isImmutable(receiver)) {
+                    diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, call.line(), call.column(),
+                            "littéral immuable : add impossible, utiliser new " + (list ? "ArrayList" : "HashSet")
+                                    + "<T>()");
+                    return null;
+                }
+                if (!checkArguments(call, 1, element, scope)) return null;
+                return Types.VOID;
+            case "get":
+                if (!list) {
+                    diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, call.line(), call.column(),
+                            "get est réservé à List");
+                    return null;
+                }
+                if (!checkArguments(call, 1, Types.INT, scope)) return null;
+                return element;
+            case "size":
+                if (!checkArguments(call, 0, null, scope)) return null;
+                return Types.INT;
+            case "contains":
+                if (!checkArguments(call, 1, element, scope)) return null;
+                return Types.BOOLEAN;
+            default:
+                diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, call.line(), call.column(),
+                        "méthode " + call.name() + " non supportée sur " + (list ? "List" : "Set")
+                                + " (seules add, get, size, contains)");
+                return null;
+        }
+    }
+
+    /** Vérifie le nombre d'arguments (WRONG_ARGUMENT_COUNT) et leur type (TYPE_MISMATCH). */
+    private boolean checkArguments(SyntaxTree.MemberCall call, int expected, SyntaxTree.TypeRef argumentType,
+                                   SymbolTable scope) {
+        boolean ok = true;
+        for (SyntaxTree.Expression argument : call.arguments()) {
+            SyntaxTree.TypeRef type = typeOf(argument, scope);
+            if (!requireValue(type, argument)) {
+                ok = false;
+            } else if (expected == 1 && argumentType != null && type != null
+                    && !Types.isAssignable(argumentType, type)) {
+                diag.report(Diagnostics.Code.TYPE_MISMATCH, argument.line(), argument.column(),
+                        call.name() + " attend un " + argumentType + " (trouvé " + type + ")");
+                ok = false;
+            }
+        }
+        if (call.arguments().size() != expected) {
+            diag.report(Diagnostics.Code.WRONG_ARGUMENT_COUNT, call.line(), call.column(),
+                    call.name() + " attend " + expected + " argument" + (expected > 1 ? "s" : "")
+                            + " (trouvé " + call.arguments().size() + ")");
+            ok = false;
+        }
+        return ok;
+    }
+
+    // =====================================================================================
+    //  MEMBRE 4 : maps (squelettes de la PR 0)
+    // =====================================================================================
+
+    private SyntaxTree.TypeRef typeOfMapCall(SyntaxTree.MemberCall call, SyntaxTree.TypeRef receiver,
+                                             SymbolTable scope) {
+        diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, call.line(), call.column(),
+                "pas encore implémenté : opérations sur une map [TODO Membre 4]");
+        return null;
+    }
+
+    private SyntaxTree.TypeRef typeOfNewMap(SyntaxTree.NewObject node, SymbolTable scope) {
+        diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, node.line(), node.column(),
+                "pas encore implémenté : new " + node.type().name() + " [TODO Membre 4]");
+        return null;
+    }
+
+    // =====================================================================================
+    //  NIVEAU 1
+    // =====================================================================================
 
     /**
      * MEMBRE 2 : vérifier que l'agent appelé par spawn existe.

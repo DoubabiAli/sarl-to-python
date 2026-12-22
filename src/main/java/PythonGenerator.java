@@ -1,4 +1,7 @@
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Générateur de code : parcourt l'arbre syntaxique et écrit le Python.
@@ -10,11 +13,18 @@ import java.util.List;
 public final class PythonGenerator {
 
     private final Diagnostics diag;
+    /** Ce que le Semantic a compris (types des expressions) : niveau 2, contrat §5. */
+    private final TypeInfo info;
     private final StringBuilder out = new StringBuilder();
     private int indent = 0;
 
-    public PythonGenerator(Diagnostics diag) {
+    public PythonGenerator(Diagnostics diag, TypeInfo info) {
         this.diag = diag;
+        this.info = info;
+    }
+
+    public PythonGenerator(Diagnostics diag) {
+        this(diag, new TypeInfo());
     }
 
     public String generate(SyntaxTree.ProgramNode program) {
@@ -181,6 +191,17 @@ public final class PythonGenerator {
             generateSpawn((SyntaxTree.SpawnStatement) statement);
         } else if (statement instanceof SyntaxTree.KillMeStatement) {
             generateKillMe((SyntaxTree.KillMeStatement) statement);
+        // PR 0d (niveau 2) : aiguillage vers la méthode de chaque membre (contrat §6)
+        } else if (statement instanceof SyntaxTree.VarDecl) {
+            generateVarDecl((SyntaxTree.VarDecl) statement);                         // Membre 1
+        } else if (statement instanceof SyntaxTree.Assign) {
+            generateAssign((SyntaxTree.Assign) statement);                           // Membre 1
+        } else if (statement instanceof SyntaxTree.ExprStatement) {
+            generateExprStatement((SyntaxTree.ExprStatement) statement);             // Membre 2
+        } else if (statement instanceof SyntaxTree.IfStatement) {
+            generateIf((SyntaxTree.IfStatement) statement, false);                   // Membre 3
+        } else if (statement instanceof SyntaxTree.WhileStatement) {
+            generateWhile((SyntaxTree.WhileStatement) statement);                    // Membre 3
         } else {
             diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, statement.line(), statement.column(),
                     "pas de génération Python pour " + statement.getClass().getSimpleName());
@@ -196,9 +217,274 @@ public final class PythonGenerator {
         if (expression instanceof SyntaxTree.BooleanLiteral) {
             return ((SyntaxTree.BooleanLiteral) expression).value() ? "True" : "False";
         }
-        if (expression instanceof SyntaxTree.VariableRef) return ((SyntaxTree.VariableRef) expression).name();
+        if (expression instanceof SyntaxTree.VariableRef) {
+            return pyName(((SyntaxTree.VariableRef) expression).name());
+        }
+        // PR 0d (niveau 2) : aiguillage vers la méthode de chaque membre (contrat §6)
+        if (expression instanceof SyntaxTree.BinaryOp) return generateBinary((SyntaxTree.BinaryOp) expression);
+        if (expression instanceof SyntaxTree.UnaryOp) return generateUnary((SyntaxTree.UnaryOp) expression);
+        if (expression instanceof SyntaxTree.MemberCall) {
+            return generateMemberCall((SyntaxTree.MemberCall) expression);              // Membre 2
+        }
+        if (expression instanceof SyntaxTree.ListLiteral) {
+            return generateListLiteral((SyntaxTree.ListLiteral) expression);            // Membre 3
+        }
+        if (expression instanceof SyntaxTree.SetLiteral) {
+            return generateSetLiteral((SyntaxTree.SetLiteral) expression);              // Membre 3
+        }
+        if (expression instanceof SyntaxTree.NewObject) {
+            return generateNew((SyntaxTree.NewObject) expression);                      // Membre 3 (+ 4)
+        }
         diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, expression.line(), expression.column(),
                 "pas de génération Python pour " + expression.getClass().getSimpleName());
+        return "None";
+    }
+
+    // =====================================================================================
+    //  MEMBRE 1 (PROVISOIRE) : variables, affectations, noms
+    //  Écrit par le Membre 3 avec les noms du contrat pour pouvoir avancer ; à remplacer par la PR du
+    //  Membre 1. IA : écrit avec l'aide de Claude.
+    // =====================================================================================
+
+    /** Mots réservés de Python (+ self et occurrence, déjà pris dans les méthodes) : un nom SARL identique
+     *  reçoit un « _ » à la fin (contrat §8). */
+    private static final Set<String> PYTHON_KEYWORDS = new HashSet<>(Arrays.asList(
+            "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue",
+            "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in",
+            "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with",
+            "yield", "self", "occurrence"));
+
+    private static String pyName(String name) {
+        return PYTHON_KEYWORDS.contains(name) ? name + "_" : name;
+    }
+
+    private void generateVarDecl(SyntaxTree.VarDecl decl) {
+        String value;
+        if (decl.init() != null) {
+            value = expression(decl.init());
+        } else {
+            // var x : int sans valeur : 0 ; double : 0.0 ; boolean : False ; sinon None (contrat §8)
+            String type = decl.type() == null ? "" : Types.unbox(decl.type()).name();
+            value = type.equals("int") ? "0" : type.equals("double") ? "0.0"
+                    : type.equals("boolean") ? "False" : "None";
+        }
+        line(pyName(decl.name()) + " = " + value);
+    }
+
+    private void generateAssign(SyntaxTree.Assign assign) {
+        line(expression(assign.target()) + " = " + expression(assign.value()));
+    }
+
+    // =====================================================================================
+    //  MEMBRE 2 (PROVISOIRE) : opérateurs, appels, instruction-expression
+    //  Écrit par le Membre 3 avec les noms du contrat pour pouvoir avancer ; à remplacer par la PR du
+    //  Membre 2. IA : écrit avec l'aide de Claude.
+    // =====================================================================================
+
+    /** Priorité Python (plus grand = plus prioritaire) : or 1, and 2, not 3, comparaisons 4, + - 5, * / 6, -x 7. */
+    private static final int ATOM = 9;
+
+    private static int binaryPrecedence(String op) {
+        switch (op) {
+            case "||": return 1;
+            case "&&": return 2;
+            case "==": case "!=": case "<": case ">": case "<=": case ">=": return 4;
+            case "+": case "-": return 5;
+            default: return 6; // * /
+        }
+    }
+
+    private int precedence(SyntaxTree.Expression e) {
+        if (e instanceof SyntaxTree.BinaryOp) {
+            SyntaxTree.BinaryOp b = (SyntaxTree.BinaryOp) e;
+            return isIntDivision(b) ? ATOM : binaryPrecedence(b.op());   // int(a / b) est un appel
+        }
+        if (e instanceof SyntaxTree.UnaryOp) return ((SyntaxTree.UnaryOp) e).op().equals("!") ? 3 : 7;
+        return ATOM;
+    }
+
+    private static boolean isComparison(SyntaxTree.Expression e) {
+        return e instanceof SyntaxTree.BinaryOp && binaryPrecedence(((SyntaxTree.BinaryOp) e).op()) == 4;
+    }
+
+    /** SARL tronque la division entière vers zéro : int / int -> int(a / b) (contrat §8). */
+    private boolean isIntDivision(SyntaxTree.BinaryOp b) {
+        SyntaxTree.TypeRef left = info.typeOf(b.left());
+        SyntaxTree.TypeRef right = info.typeOf(b.right());
+        return b.op().equals("/") && left != null && right != null && Types.isInt(left) && Types.isInt(right);
+    }
+
+    private String generateBinary(SyntaxTree.BinaryOp b) {
+        int p = binaryPrecedence(b.op());
+        String left = expression(b.left());
+        String right = expression(b.right());
+        // parenthèses : opérande moins prioritaire, ou de même priorité à droite ;
+        // une comparaison dans une comparaison toujours (en Python a < b < c est une chaîne)
+        boolean comparison = p == 4;
+        if (precedence(b.left()) < p || (comparison && isComparison(b.left()))) left = "(" + left + ")";
+        if (precedence(b.right()) <= p || (comparison && isComparison(b.right()))) right = "(" + right + ")";
+        if (isIntDivision(b)) return "int(" + left + " / " + right + ")";
+        String op;
+        switch (b.op()) {
+            case "&&": op = "and"; break;
+            case "||": op = "or"; break;
+            default: op = b.op();
+        }
+        return left + " " + op + " " + right;
+    }
+
+    private String generateUnary(SyntaxTree.UnaryOp u) {
+        String operand = expression(u.operand());
+        if (precedence(u.operand()) != ATOM) operand = "(" + operand + ")";
+        return u.op().equals("!") ? "not " + operand : "-" + operand;
+    }
+
+    /** Un appel qui a une valeur (l.size(), l.get(0)...) : le type du receveur décide qui traduit. */
+    private String generateMemberCall(SyntaxTree.MemberCall call) {
+        SyntaxTree.TypeRef receiver = info.typeOf(call.receiver());
+        if (receiver != null && (Types.isList(receiver) || Types.isSet(receiver))) {
+            return generateListSetCall(call);                                        // Membre 3
+        }
+        if (receiver != null && Types.isMap(receiver)) {
+            return generateMapCall(call);                                            // Membre 4
+        }
+        diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, call.line(), call.column(),
+                "pas de génération Python pour l'appel " + call.name());
+        return "None";
+    }
+
+    /** Une instruction-expression : add / put écrivent leur ligne eux-mêmes ; sinon on écrit l'expression. */
+    private void generateExprStatement(SyntaxTree.ExprStatement statement) {
+        SyntaxTree.Expression e = statement.expression();
+        if (e instanceof SyntaxTree.MemberCall) {
+            SyntaxTree.MemberCall call = (SyntaxTree.MemberCall) e;
+            SyntaxTree.TypeRef receiver = info.typeOf(call.receiver());
+            if (receiver != null && (Types.isList(receiver) || Types.isSet(receiver)) && call.name().equals("add")) {
+                generateListSetStatement(call);                                      // Membre 3
+                return;
+            }
+            if (receiver != null && Types.isMap(receiver) && call.name().equals("put")) {
+                generateMapStatement(call);                                          // Membre 4
+                return;
+            }
+        }
+        line(expression(e));
+    }
+
+    // =====================================================================================
+    //  MEMBRE 3 : if / while, collections List et Set
+    // =====================================================================================
+
+    /**
+     * if condition:  ...  else: ...
+     * Quand le else ne contient qu'un if (« else if » en SARL), on écrit elif : plus lisible.
+     */
+    // IA : écrit avec l'aide de Claude, relu et expliqué par Ali (Membre 3)
+    private void generateIf(SyntaxTree.IfStatement node, boolean elif) {
+        line((elif ? "elif " : "if ") + expression(node.condition()) + ":");
+        indent++;
+        generateBlock(node.thenBody());
+        indent--;
+        List<SyntaxTree.Statement> elseBody = node.elseBody();
+        if (elseBody.size() == 1 && elseBody.get(0) instanceof SyntaxTree.IfStatement) {
+            generateIf((SyntaxTree.IfStatement) elseBody.get(0), true);
+        } else if (!elseBody.isEmpty()) {
+            line("else:");
+            indent++;
+            generateBlock(elseBody);
+            indent--;
+        }
+    }
+
+    // IA : écrit avec l'aide de Claude, relu et expliqué par Ali (Membre 3)
+    private void generateWhile(SyntaxTree.WhileStatement node) {
+        line("while " + expression(node.condition()) + ":");
+        indent++;
+        generateBlock(node.body()); // corps vide -> pass
+        indent--;
+    }
+
+    /** #[1, 2] -> [1, 2] */
+    private String generateListLiteral(SyntaxTree.ListLiteral node) {
+        return "[" + joinExpressions(node.elements()) + "]";
+    }
+
+    /** #{1, 2} -> {1, 2}  (jamais vide : #{} est refusé par le Parser, et {} serait un dictionnaire) */
+    private String generateSetLiteral(SyntaxTree.SetLiteral node) {
+        return "{" + joinExpressions(node.elements()) + "}";
+    }
+
+    private String joinExpressions(List<SyntaxTree.Expression> expressions) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < expressions.size(); i++) {
+            if (i > 0) sb.append(", ");
+            sb.append(expression(expressions.get(i)));
+        }
+        return sb.toString();
+    }
+
+    /** new ArrayList<T>() -> []   new HashSet<T>() -> set()  (jamais {}, qui est un dictionnaire) */
+    // IA : écrit avec l'aide de Claude, relu et expliqué par Ali (Membre 3)
+    private String generateNew(SyntaxTree.NewObject node) {
+        switch (node.type().name()) {
+            case "ArrayList": return "[]";
+            case "HashSet": return "set()";
+            case "HashMap":
+            case "TreeMap":
+                return generateNewMap(node);                                         // Membre 4
+            default:
+                diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, node.line(), node.column(),
+                        "pas de génération Python pour new " + node.type().name());
+                return "None";
+        }
+    }
+
+    /** Le receveur, entre parenthèses s'il n'est pas un atome (nom, appel, collection...). */
+    private String receiver(SyntaxTree.MemberCall call) {
+        String text = expression(call.receiver());
+        return precedence(call.receiver()) == ATOM ? text : "(" + text + ")";
+    }
+
+    /** Appels qui ont une valeur : get(i) -> x[i], size() -> len(x), contains(e) -> (e in x). */
+    // IA : écrit avec l'aide de Claude, relu et expliqué par Ali (Membre 3)
+    private String generateListSetCall(SyntaxTree.MemberCall call) {
+        String receiver = receiver(call);
+        switch (call.name()) {
+            case "get": return receiver + "[" + expression(call.arguments().get(0)) + "]";
+            case "size": return "len(" + receiver + ")";
+            case "contains": return "(" + expression(call.arguments().get(0)) + " in " + receiver + ")";
+            default:
+                diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, call.line(), call.column(),
+                        "pas de génération Python pour " + call.name());
+                return "None";
+        }
+    }
+
+    /** L'instruction add : liste -> x.append(e), ensemble -> x.add(e). Le type vient de TypeInfo. */
+    // IA : écrit avec l'aide de Claude, relu et expliqué par Ali (Membre 3)
+    private void generateListSetStatement(SyntaxTree.MemberCall call) {
+        boolean list = Types.isList(info.typeOf(call.receiver()));
+        line(receiver(call) + (list ? ".append(" : ".add(") + expression(call.arguments().get(0)) + ")");
+    }
+
+    // =====================================================================================
+    //  MEMBRE 4 : maps (squelettes de la PR 0)
+    // =====================================================================================
+
+    private String generateMapCall(SyntaxTree.MemberCall call) {
+        diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, call.line(), call.column(),
+                "pas encore implémenté : appel sur une map [TODO Membre 4]");
+        return "None";
+    }
+
+    private void generateMapStatement(SyntaxTree.MemberCall call) {
+        diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, call.line(), call.column(),
+                "pas encore implémenté : put [TODO Membre 4]");
+    }
+
+    private String generateNewMap(SyntaxTree.NewObject node) {
+        diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, node.line(), node.column(),
+                "pas encore implémenté : new " + node.type().name() + " [TODO Membre 4]");
         return "None";
     }
 
