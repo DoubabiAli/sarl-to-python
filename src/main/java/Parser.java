@@ -73,8 +73,9 @@ public final class Parser {
                 members.add(parseMember());
             } catch (SyntaxError e) {
                 if (pos == start) advance(); // garantit qu'on avance (pas de boucle infinie)
-                synchronize(Tag.ON, Tag.USES, Tag.RBRACE); // FIRST(member) ∪ FOLLOW(members)
-            }
+                synchronize(Tag.ON, Tag.USES, Tag.VAR, Tag.VAL,
+                        Tag.DEF, Tag.RBRACE); // FIRST(member) + FOLLOW(members)
+                 }
         }
         if (!match(Tag.RBRACE)) {
             diag.report(Diagnostics.Code.MISSING_BRACE, open.line(), open.column(),
@@ -89,8 +90,22 @@ public final class Parser {
     //  <member>  → uses id <ids> | on <handler>        (factorisation à gauche du « on »)
     //  <handler> → Initialize <block> | Destroy <guard> <block>
     // =====================================================================================
-
+    // NIVEAU 2 - PR 0c : Membre 1
+    private SyntaxTree.Node parseMethod() {
+        throw notImplemented("Membre 1", "parseMethod");
+    }
     private SyntaxTree.Node parseMember() {
+
+        // Niveau 2 - Membre 1
+        if (check(Tag.VAR) || check(Tag.VAL)) {
+            return parseVarDecl();
+        }
+
+        if (check(Tag.DEF)) {
+            return parseMethod();
+        }
+
+        // Niveau 1
         if (check(Tag.USES)) {
             return parseUses();
         }
@@ -365,9 +380,14 @@ public final class Parser {
                 body.add(parseStatement());
             } catch (SyntaxError e) {
                 if (pos == start) advance();
-                synchronize(Tag.INFO, Tag.SPAWN, Tag.KILLME, Tag.RBRACE); // FIRST(statement) ∪ FOLLOW(statements)
+                synchronize(Tag.INFO, Tag.SPAWN, Tag.KILLME,
+                        Tag.VAR, Tag.VAL, Tag.IF, Tag.WHILE,
+                        Tag.RETURN, Tag.ID, Tag.THIS,
+                        Tag.RBRACE); // FIRST(statement) + FOLLOW(statements)
             }
         }
+
+
         if (!match(Tag.RBRACE)) {
             diag.report(Diagnostics.Code.MISSING_BRACE, open.line(), open.column(),
                     "l'accolade '{' de ce bloc n'est jamais fermée");
@@ -375,12 +395,60 @@ public final class Parser {
         }
         return body;
     }
+    // =====================================================================================
+// NIVEAU 2 - PR 0c : squelettes des instructions
+// =====================================================================================
+
+// MEMBRE 1 : declarations et affectations
+
+    private SyntaxTree.Statement parseVarDecl() {
+        throw notImplemented("Membre 1", "parseVarDecl");
+    }
+
+    private SyntaxTree.Statement parseAssignRest(SyntaxTree.Expression cible) {
+        throw notImplemented("Membre 1", "parseAssignRest");
+    }
+
+// MEMBRE 2 : return et instructions commencant par ID ou THIS
+
+    private SyntaxTree.Statement parseReturn() {
+        throw notImplemented("Membre 2", "parseReturn");
+    }
+
+    private SyntaxTree.Statement parseIdStatement() {
+        throw notImplemented("Membre 2", "parseIdStatement");
+    }
+
+// MEMBRE 3 : controle de flux
+
+    private SyntaxTree.Statement parseIf() {
+        throw notImplemented("Membre 3", "parseIf");
+    }
+
+    private SyntaxTree.Statement parseWhile() {
+        throw notImplemented("Membre 3", "parseWhile");
+    }
 
     private SyntaxTree.Statement parseStatement() {
+
+        // Niveau 1
         if (check(Tag.INFO)) return parseInfo();
         if (check(Tag.SPAWN)) return parseSpawn();
         if (check(Tag.KILLME)) return parseKillMe();
-        throw error(Diagnostics.Code.UNSUPPORTED_FEATURE, "instruction non supportée");
+
+        // Niveau 2 - Membre 1
+        if (check(Tag.VAR) || check(Tag.VAL)) return parseVarDecl();
+
+        // Niveau 2 - Membre 2
+        if (check(Tag.RETURN)) return parseReturn();
+        if (check(Tag.ID) || check(Tag.THIS)) return parseIdStatement();
+
+        // Niveau 2 - Membre 3
+        if (check(Tag.IF)) return parseIf();
+        if (check(Tag.WHILE)) return parseWhile();
+
+        throw error(Diagnostics.Code.UNSUPPORTED_FEATURE,
+                "instruction non supportée");
     }
 
     private SyntaxTree.Statement parseInfo() {
@@ -392,14 +460,78 @@ public final class Parser {
         return new SyntaxTree.InfoStatement(message, keyword.line(), keyword.column());
     }
 
+
+    // NIVEAU 2 - PR 0c : expressions (Membre 2)
+
     private SyntaxTree.Expression parseExpression() {
+        return parsePrimary();
+    }
+
+    // MEMBRE 2 : expressions unaires et appels
+
+    private SyntaxTree.Expression parseUnary() {
+        throw notImplemented("Membre 2", "parseUnary");
+    }
+
+    private SyntaxTree.Expression parsePostfix() {
+        throw notImplemented("Membre 2", "parsePostfix");
+    }
+
+    private List<SyntaxTree.Expression> parseArguments() {
+        throw notImplemented("Membre 2", "parseArguments");
+    }
+
+    // MEMBRE 3 : collections et creation d'objets
+
+    private SyntaxTree.Expression parseCollectionLiteral() {
+        throw notImplemented("Membre 3", "parseCollectionLiteral");
+    }
+
+    private SyntaxTree.Expression parseNew() {
+        throw notImplemented("Membre 3", "parseNew");
+    }
+
+    // MEMBRE 4 : dictionnaires
+
+    private SyntaxTree.Expression parseMapRest(
+            Token hash, SyntaxTree.Expression premiereCle) {
+        throw notImplemented("Membre 4", "parseMapRest");
+    }
+
+
+
+    private SyntaxTree.Expression parsePrimary() {
         Token t = peek();
-        if (match(Tag.STRING)) return new SyntaxTree.StringLiteral(t.lexeme(), t.line(), t.column());
-        if (match(Tag.NUMBER)) return new SyntaxTree.NumberLiteral(t.lexeme(), t.line(), t.column());
-        if (match(Tag.ID)) return new SyntaxTree.VariableRef(t.lexeme(), t.line(), t.column());
-        if (check(Tag.TRUE) || check(Tag.FALSE)) return parseBooleanExpression();
+
+        // Niveau 1
+        if (match(Tag.STRING)) {
+            return new SyntaxTree.StringLiteral(t.lexeme(), t.line(), t.column());
+        }
+
+        if (match(Tag.NUMBER)) {
+            return new SyntaxTree.NumberLiteral(t.lexeme(), t.line(), t.column());
+        }
+
+        if (match(Tag.ID)) {
+            return new SyntaxTree.VariableRef(t.lexeme(), t.line(), t.column());
+        }
+
+        if (check(Tag.TRUE) || check(Tag.FALSE)) {
+            return parseBooleanExpression();
+        }
+
+        // Niveau 2 - Membre 3
+        if (check(Tag.HASH)) {
+            return parseCollectionLiteral();
+        }
+
+        if (check(Tag.NEW)) {
+            return parseNew();
+        }
+
         throw error(Diagnostics.Code.SYNTAX_ERROR, "expression attendue");
     }
+
 
     // =====================================================================================
     //  OUTILS COMMUNS (lecture des tokens, erreurs, mode panique)
