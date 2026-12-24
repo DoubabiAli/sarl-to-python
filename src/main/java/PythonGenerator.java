@@ -232,6 +232,9 @@ public final class PythonGenerator {
         if (expression instanceof SyntaxTree.SetLiteral) {
             return generateSetLiteral((SyntaxTree.SetLiteral) expression);              // Membre 3
         }
+        if (expression instanceof SyntaxTree.MapLiteral) {
+            return generateMapLiteral((SyntaxTree.MapLiteral) expression);
+        }
         if (expression instanceof SyntaxTree.NewObject) {
             return generateNew((SyntaxTree.NewObject) expression);                      // Membre 3 (+ 4)
         }
@@ -471,21 +474,36 @@ public final class PythonGenerator {
     //  MEMBRE 4 : maps (squelettes de la PR 0)
     // =====================================================================================
 
+    // IA : implémentation avec l'aide de ChatGPT (Membre 4).
+    private String generateMapLiteral(SyntaxTree.MapLiteral node) {
+        StringBuilder text = new StringBuilder("{");
+        for (SyntaxTree.MapEntry entry : node.entries()) {
+            if (text.length() > 1) text.append(", ");
+            text.append(expression(entry.key())).append(": ").append(expression(entry.value()));
+        }
+        return text.append("}").toString();
+    }
+
     private String generateMapCall(SyntaxTree.MemberCall call) {
-        diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, call.line(), call.column(),
-                "pas encore implémenté : appel sur une map [TODO Membre 4]");
-        return "None";
+        String target = receiver(call);
+        switch (call.name()) {
+            case "get": return target + ".get(" + expression(call.arguments().get(0)) + ")";
+            case "size": return "len(" + target + ")";
+            case "containsKey": return "(" + expression(call.arguments().get(0)) + " in " + target + ")";
+            default:
+                diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, call.line(), call.column(),
+                        "opération de map non supportée : " + call.name());
+                return "None";
+        }
     }
 
     private void generateMapStatement(SyntaxTree.MemberCall call) {
-        diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, call.line(), call.column(),
-                "pas encore implémenté : put [TODO Membre 4]");
+        line(receiver(call) + "[" + expression(call.arguments().get(0)) + "] = "
+                + expression(call.arguments().get(1)));
     }
 
     private String generateNewMap(SyntaxTree.NewObject node) {
-        diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, node.line(), node.column(),
-                "pas encore implémenté : new " + node.type().name() + " [TODO Membre 4]");
-        return "None";
+        return "{}";
     }
 
     private static String pythonString(String value) {

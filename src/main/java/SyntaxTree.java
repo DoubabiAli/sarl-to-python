@@ -45,18 +45,35 @@ public final class SyntaxTree {
         }
     }
 
+    /** Import declaration - Member 4, Levels 2-3. Java 11. */
+    public static final class ImportDecl extends Located {
+        private final String qualifiedName;
+
+        public ImportDecl(String qualifiedName, int line, int column) {
+            super(line, column);
+            this.qualifiedName = qualifiedName;
+        }
+
+        public String qualifiedName() { return qualifiedName; }
+    }
+
     // ----- structure du fichier (Membre 1)
     public static final class ProgramNode extends Located {
         private final List<AgentNode> agents;
+        private final List<ImportDecl> imports;
 
-        public ProgramNode(List<AgentNode> agents, int line, int column) {
+        public ProgramNode(List<AgentNode> agents, List<ImportDecl> imports, int line, int column) {
             super(line, column);
             this.agents = Collections.unmodifiableList(agents);
+            this.imports = Collections.unmodifiableList(imports);
         }
 
-        public List<AgentNode> agents() {
-            return agents;
+        public ProgramNode(List<AgentNode> agents, int line, int column) {
+            this(agents, Collections.emptyList(), line, column);
         }
+
+        public List<AgentNode> agents() { return agents; }
+        public List<ImportDecl> imports() { return imports; }
     }
 
     /** members : dans l'ordre de déclaration (UsesNode, InitializeNode, DestroyNode...). */
@@ -494,5 +511,31 @@ public final class SyntaxTree {
         public List<Expression> arguments() {
             return arguments;
         }
+    }
+
+    // Membre 4 - IA : implémentation avec l'aide de ChatGPT.
+    public static final class MapEntry extends Located {
+        private final Expression key;
+        private final Expression value;
+
+        public MapEntry(Expression key, Expression value, int line, int column) {
+            super(line, column);
+            this.key = key;
+            this.value = value;
+        }
+
+        public Expression key() { return key; }
+        public Expression value() { return value; }
+    }
+
+    public static final class MapLiteral extends Located implements Expression {
+        private final List<MapEntry> entries;
+
+        public MapLiteral(List<MapEntry> entries, int line, int column) {
+            super(line, column);
+            this.entries = Collections.unmodifiableList(new java.util.ArrayList<>(entries));
+        }
+
+        public List<MapEntry> entries() { return entries; }
     }
 }

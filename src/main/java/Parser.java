@@ -40,30 +40,51 @@ public final class Parser {
 
     public SyntaxTree.ProgramNode parse() {
         Token first = peek();
+
         List<SyntaxTree.AgentNode> agents = new ArrayList<>();
+        List<SyntaxTree.ImportDecl> imports = new ArrayList<>();
+
+        // ----- Parse imports (Member 4, Levels 2-3)
+
+        while (check(Tag.IMPORT)) {
+            try {
+                imports.add(parseImport());
+            } catch (SyntaxError e) {
+                synchronize(Tag.IMPORT, Tag.AGENT);
+            }
+        }
+
+        // ----- Parse agents (Level 1)
+
         while (!check(Tag.EOF)) {
             if (check(Tag.AGENT)) {
                 try {
                     agents.add(parseAgent());
                 } catch (SyntaxError e) {
-                    synchronize(Tag.AGENT); // FIRST(agent) ∪ FOLLOW(agent) = { agent, EOF }
-                }
-            } else if (check(Tag.IMPORT)) {
-                // PR 0 (niveau 2) : aiguillage des imports, la méthode appartient au Membre 4
-                try {
-                    parseImport();
-                } catch (SyntaxError e) {
-                    synchronize(Tag.AGENT, Tag.IMPORT);
+                    synchronize(Tag.AGENT);
                 }
             } else {
                 Token t = advance();
-                diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, t.line(), t.column(),
-                        "seules les déclarations 'agent' sont supportées au niveau du fichier (trouvé "
-                                + describe(t) + ")");
+
+                diag.report(
+                        Diagnostics.Code.UNSUPPORTED_FEATURE,
+                        t.line(),
+                        t.column(),
+                        "seules les déclarations 'agent' sont supportées "
+                                + "après les imports (trouvé "
+                                + describe(t) + ")"
+                );
+
                 synchronize(Tag.AGENT);
             }
         }
-        return new SyntaxTree.ProgramNode(agents, first.line(), first.column());
+
+        return new SyntaxTree.ProgramNode(
+                agents,
+                imports,
+                first.line(),
+                first.column()
+        );
     }
 
     private SyntaxTree.AgentNode parseAgent() {
@@ -704,17 +725,68 @@ public final class Parser {
     // =====================================================================================
 
     /** Le '#', '{' et la première clé sont lus ; le token courant est '->'. */
+    // IA : implémentation avec l'aide de ChatGPT (Membre 4).
     private SyntaxTree.Expression parseMapRest(Token hash, SyntaxTree.Expression firstKey) {
-        SyntaxError err = notImplemented("Membre 4", "#{clé -> valeur}");
-        while (!check(Tag.RBRACE) && !check(Tag.EOF)) advance(); // saute jusqu'à la '}' de la map
-        match(Tag.RBRACE);
-        throw err;
+        List<SyntaxTree.MapEntry> entries = new ArrayList<>();
+        SyntaxTree.Expression key = firstKey;
+        do {
+            expect(Tag.ARROW, Diagnostics.Code.SYNTAX_ERROR, "'->' attendu après la clé");
+            SyntaxTree.Expression value = parseExpression();
+            entries.add(new SyntaxTree.MapEntry(key, value, key.line(), key.column()));
+            if (!match(Tag.COMMA)) break;
+            key = parseExpression();
+        } while (true);
+        expect(Tag.RBRACE, Diagnostics.Code.MISSING_BRACE, "'}' attendu à la fin de la map");
+        return new SyntaxTree.MapLiteral(entries, hash.line(), hash.column());
     }
 
     /** Le token courant est IMPORT. */
-    private void parseImport() {
-        throw notImplemented("Membre 4", "import");
+    private SyntaxTree.ImportDecl parseImport() {
+
+        // Consume the import keyword
+        Token keyword = expect(
+                Tag.IMPORT,
+                Diagnostics.Code.SYNTAX_ERROR,
+                "'import' expected"
+        );
+
+        // Read the first identifier
+        Token first = expect(
+                Tag.ID,
+                Diagnostics.Code.SYNTAX_ERROR,
+                "Identifier expected after import"
+        );
+
+        StringBuilder name = new StringBuilder(first.lexeme());
+
+        // Read the remaining parts of the qualified name
+        while (match(Tag.DOT)) {
+
+            // Support wildcard imports
+            if (match(Tag.STAR)) {
+                name.append(".*");
+                break;
+            }
+
+            Token part = expect(
+                    Tag.ID,
+                    Diagnostics.Code.SYNTAX_ERROR,
+                    "Identifier expected after '.'"
+            );
+
+            name.append(".").append(part.lexeme());
+        }
+
+        // Optional semicolon
+        match(Tag.SEMICOLON);
+
+        return new SyntaxTree.ImportDecl(
+                name.toString(),
+                keyword.line(),
+                keyword.column()
+        );
     }
+
 
     // =====================================================================================
     //  OUTILS COMMUNS (lecture des tokens, erreurs, mode panique)

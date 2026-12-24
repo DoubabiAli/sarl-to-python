@@ -28,6 +28,11 @@ public final class Semantic {
     public void analyze(SyntaxTree.ProgramNode program) {
         global = new SymbolTable(null);
 
+        // MEMBER 4 : Validate imports
+        for (SyntaxTree.ImportDecl node : program.imports()) {
+            checkImport(node);
+        }
+
         // Passe 1 (MEMBRE 1) : déclarer tous les agents
         for (SyntaxTree.AgentNode agent : program.agents()) {
             if (global.get(agent.name()) != null) {
@@ -241,6 +246,9 @@ public final class Semantic {
         }
         if (e instanceof SyntaxTree.SetLiteral) {
             return typeOfCollectionLiteral(((SyntaxTree.SetLiteral) e).elements(), "ImmutableSet", scope);
+        }
+        if (e instanceof SyntaxTree.MapLiteral) {
+            return typeOfMapLiteral((SyntaxTree.MapLiteral) e, scope);
         }
         if (e instanceof SyntaxTree.NewObject) return typeOfNew((SyntaxTree.NewObject) e, scope);
         diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, e.line(), e.column(),
@@ -468,17 +476,119 @@ public final class Semantic {
     //  MEMBRE 4 : maps (squelettes de la PR 0)
     // =====================================================================================
 
+    // IA : implémentation avec l'aide de ChatGPT (Membre 4).
     private SyntaxTree.TypeRef typeOfMapCall(SyntaxTree.MemberCall call, SyntaxTree.TypeRef receiver,
                                              SymbolTable scope) {
-        diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, call.line(), call.column(),
-                "pas encore implémenté : opérations sur une map [TODO Membre 4]");
-        return null;
+        if (receiver.arguments().size() != 2) {
+            diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, call.line(), call.column(),
+                    "une map doit déclarer deux types K et V");
+            return null;
+        }
+        SyntaxTree.TypeRef key = receiver.arguments().get(0);
+        SyntaxTree.TypeRef value = receiver.arguments().get(1);
+        switch (call.name()) {
+            case "put":
+                if (Types.isImmutable(receiver)) {
+                    diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, call.line(), call.column(),
+                            "littéral immuable : put impossible");
+                    return null;
+                }
+                return checkMapArguments(call, scope, key, value) ? Types.VOID : null;
+            case "get":
+                return checkMapArguments(call, scope, key) ? value : null;
+            case "containsKey":
+                return checkMapArguments(call, scope, key) ? Types.BOOLEAN : null;
+            case "size":
+                return checkMapArguments(call, scope) ? Types.INT : null;
+            default:
+                diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, call.line(), call.column(),
+                        receiver.name().equals("TreeMap") ?
+                                "opération TreeMap non supportée : peut dépendre de l'ordre trié (" + call.name() + ")" :
+                                "opération de map non supportée : " + call.name());
+                return null;
+        }
+    }
+
+    private boolean checkMapArguments(SyntaxTree.MemberCall call, SymbolTable scope,
+                                      SyntaxTree.TypeRef... expected) {
+        if (call.arguments().size() != expected.length) {
+            diag.report(Diagnostics.Code.WRONG_ARGUMENT_COUNT, call.line(), call.column(),
+                    call.name() + " attend " + expected.length + " argument(s)");
+            return false;
+        }
+        boolean ok = true;
+        for (int i = 0; i < expected.length; i++) {
+            SyntaxTree.Expression arg = call.arguments().get(i);
+            SyntaxTree.TypeRef type = typeOf(arg, scope);
+            if (!requireValue(type, arg) || type == null) {
+                ok = false;
+            } else if (!Types.isAssignable(expected[i], type)) {
+                diag.report(Diagnostics.Code.TYPE_MISMATCH, arg.line(), arg.column(),
+                        "type attendu " + expected[i] + ", trouvé " + type);
+                ok = false;
+            }
+        }
+        return ok;
+    }
+
+    private boolean validMapKey(SyntaxTree.TypeRef key, SyntaxTree.Node node) {
+        if (Types.isList(key) || Types.isSet(key) || Types.isMap(key)) {
+            diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, node.line(), node.column(),
+                    "une collection ne peut pas servir de clé de map");
+            return false;
+        }
+        return true;
+    }
+
+    private SyntaxTree.TypeRef typeOfMapLiteral(SyntaxTree.MapLiteral node, SymbolTable scope) {
+        SyntaxTree.TypeRef keyType = null;
+        SyntaxTree.TypeRef valueType = null;
+        boolean ok = true;
+        for (SyntaxTree.MapEntry entry : node.entries()) {
+            SyntaxTree.TypeRef key = typeOf(entry.key(), scope);
+            SyntaxTree.TypeRef value = typeOf(entry.value(), scope);
+            boolean validKey = requireValue(key, entry.key()) && key != null;
+            boolean validValue = requireValue(value, entry.value()) && value != null;
+            if (!validKey || !validValue) { ok = false; continue; }
+            if (!validMapKey(key, entry.key())) ok = false;
+            if (keyType == null) {
+                keyType = key;
+                valueType = value;
+            } else if (!Types.isAssignable(keyType, key) || !Types.isAssignable(valueType, value)) {
+                diag.report(Diagnostics.Code.TYPE_MISMATCH, entry.line(), entry.column(),
+                        "types de clé/valeur incompatibles avec la première paire");
+                ok = false;
+            }
+        }
+        return ok && keyType != null ? Types.of("ImmutableMap", keyType, valueType) : null;
     }
 
     private SyntaxTree.TypeRef typeOfNewMap(SyntaxTree.NewObject node, SymbolTable scope) {
-        diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, node.line(), node.column(),
-                "pas encore implémenté : new " + node.type().name() + " [TODO Membre 4]");
-        return null;
+        SyntaxTree.TypeRef type = node.type();
+        if (type.arguments().size() != 2 || !node.arguments().isEmpty()) {
+            diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, node.line(), node.column(),
+                    "écrire new " + type.name() + "<K,V>() sans argument");
+            return null;
+        }
+        return validMapKey(type.arguments().get(0), node) ? type : null;
+    }
+
+    private void checkImport(SyntaxTree.ImportDecl node) {
+
+        String name = node.qualifiedName();
+
+        if (name.equals("java.util.*")) {
+            return;
+        }
+
+        if (!TranslationRegistry.isSupported(name)) {
+            diag.report(
+                    Diagnostics.Code.UNSUPPORTED_FEATURE,
+                    node.line(),
+                    node.column(),
+                    "Unsupported import: " + name
+            );
+        }
     }
 
     // =====================================================================================
