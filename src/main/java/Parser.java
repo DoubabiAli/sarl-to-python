@@ -115,7 +115,7 @@ public final class Parser {
 
     // =====================================================================================
     //  COMMUN : aiguillage des membres d'un agent
-    //  <member>  → uses id <ids> | on <handler>        (factorisation à gauche du « on »)
+    //  <member>  → uses id <ids> | on <handler> | <vardecl> | <method>   (factorisation à gauche du « on »)
     //  <handler> → Initialize <block> | Destroy <guard> <block>
     // =====================================================================================
 
@@ -134,12 +134,12 @@ public final class Parser {
             throw error(Diagnostics.Code.UNSUPPORTED_FEATURE,
                     "seuls les handlers 'on Initialize' et 'on Destroy' sont supportés");
         }
-        // PR 0 (niveau 2) : champs et méthodes d'agent, à écrire par le Membre 1
+        // PR 0 (niveau 2) : champs et méthodes d'agent (Membre 1)
         if (check(Tag.VAR) || check(Tag.VAL)) {
-            throw notImplemented("Membre 1", "champ d'agent (var / val)");
+            return parseVarDecl(); // même méthode que pour une variable locale
         }
         if (check(Tag.DEF)) {
-            throw notImplemented("Membre 1", "méthode def");
+            return parseMethod();
         }
         throw error(Diagnostics.Code.UNSUPPORTED_FEATURE, "membre d'agent non supporté");
     }
@@ -437,8 +437,9 @@ public final class Parser {
     }
 
     // =====================================================================================
-    //  MEMBRE 1 (PROVISOIRE) : var / val, types, affectation
+    //  MEMBRE 1 (PROVISOIRE) : var / val, types, affectation, méthodes def
     //  <vardecl> → (var | val) id [ : <type> ] [ = <expr> ]
+    //  <method>  → def id ( [ <param> { , <param> } ] ) [ : <type> ] <bloc>      <param> → id : <type>
     //  <type>    → id [ < <type> { , <type> } > ]
     //  Écrit par le Membre 3 avec les noms du contrat pour pouvoir avancer ; à remplacer par la PR du
     //  Membre 1. IA : écrit avec l'aide de Claude.
@@ -472,6 +473,30 @@ public final class Parser {
             expect(Tag.GT, Diagnostics.Code.SYNTAX_ERROR, "'>' attendu pour fermer les types génériques");
         }
         return new SyntaxTree.TypeRef(name.lexeme(), arguments, name.line(), name.column());
+    }
+
+    /** Le token courant est DEF. def nom(a : int, b : int) : int { ... } */
+    private SyntaxTree.Node parseMethod() {
+        Token keyword = advance(); // def
+        Token name = expect(Tag.ID, Diagnostics.Code.MISSING_IDENTIFIER, "nom de méthode attendu après 'def'");
+        expect(Tag.LPAREN, Diagnostics.Code.SYNTAX_ERROR, "'(' attendu après le nom de la méthode");
+        List<SyntaxTree.Param> params = new ArrayList<>();
+        if (!check(Tag.RPAREN)) { // def f() { } : aucun paramètre
+            do {
+                Token param = expect(Tag.ID, Diagnostics.Code.MISSING_IDENTIFIER, "nom de paramètre attendu");
+                expect(Tag.COLON, Diagnostics.Code.SYNTAX_ERROR,
+                        "':' attendu : les paramètres sont typés (" + param.lexeme() + " : int)");
+                params.add(new SyntaxTree.Param(param.lexeme(), parseType(), param.line(), param.column()));
+            } while (match(Tag.COMMA));
+        }
+        expect(Tag.RPAREN, Diagnostics.Code.SYNTAX_ERROR, "')' attendu après les paramètres");
+        SyntaxTree.TypeRef returnType = null;
+        if (match(Tag.COLON)) {
+            returnType = parseType();
+        }
+        List<SyntaxTree.Statement> body = parseBlock();
+        return new SyntaxTree.MethodDecl(name.lexeme(), params, returnType, body,
+                keyword.line(), keyword.column());
     }
 
     /** La cible est déjà lue ; le token courant est '='. */
