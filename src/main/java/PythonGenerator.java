@@ -48,6 +48,7 @@ public final class PythonGenerator {
         line("class " + agent.name() + "(Agent):");
         indent++;
         int bodyStart = out.length();
+        generateConstructor(agent); // __init__, seulement si l'agent a des champs
         for (SyntaxTree.Node member : agent.members()) {
             int position = out.length();
             generateMember(member);
@@ -69,6 +70,10 @@ public final class PythonGenerator {
             generateInitialize((SyntaxTree.InitializeNode) member);
         } else if (member instanceof SyntaxTree.DestroyNode) {
             generateDestroy((SyntaxTree.DestroyNode) member);
+        } else if (member instanceof SyntaxTree.VarDecl) {
+            // champ : déjà écrit dans __init__ par generateConstructor (Membre 1)
+        } else if (member instanceof SyntaxTree.MethodDecl) {
+            generateMethod((SyntaxTree.MethodDecl) member);                          // Membre 1
         } else {
             diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, member.line(), member.column(),
                     "pas de génération Python pour " + member.getClass().getSimpleName());
@@ -198,6 +203,8 @@ public final class PythonGenerator {
             generateAssign((SyntaxTree.Assign) statement);                           // Membre 1
         } else if (statement instanceof SyntaxTree.ExprStatement) {
             generateExprStatement((SyntaxTree.ExprStatement) statement);             // Membre 2
+        } else if (statement instanceof SyntaxTree.ReturnStatement) {
+            generateReturn((SyntaxTree.ReturnStatement) statement);                  // Membre 2
         } else if (statement instanceof SyntaxTree.IfStatement) {
             generateIf((SyntaxTree.IfStatement) statement, false);                   // Membre 3
         } else if (statement instanceof SyntaxTree.WhileStatement) {
@@ -218,9 +225,14 @@ public final class PythonGenerator {
             return ((SyntaxTree.BooleanLiteral) expression).value() ? "True" : "False";
         }
         if (expression instanceof SyntaxTree.VariableRef) {
-            return pyName(((SyntaxTree.VariableRef) expression).name());
+            String name = ((SyntaxTree.VariableRef) expression).name();
+            return "field".equals(info.kindOf(expression)) ? "self." + memberName(name) : pyName(name);
         }
         // PR 0d (niveau 2) : aiguillage vers la méthode de chaque membre (contrat §6)
+        if (expression instanceof SyntaxTree.FieldRef) {
+            return "self." + memberName(((SyntaxTree.FieldRef) expression).name());      // Membre 2
+        }
+        if (expression instanceof SyntaxTree.Call) return generateCall((SyntaxTree.Call) expression);
         if (expression instanceof SyntaxTree.BinaryOp) return generateBinary((SyntaxTree.BinaryOp) expression);
         if (expression instanceof SyntaxTree.UnaryOp) return generateUnary((SyntaxTree.UnaryOp) expression);
         if (expression instanceof SyntaxTree.MemberCall) {
@@ -261,17 +273,58 @@ public final class PythonGenerator {
         return PYTHON_KEYWORDS.contains(name) ? name + "_" : name;
     }
 
-    private void generateVarDecl(SyntaxTree.VarDecl decl) {
-        String value;
-        if (decl.init() != null) {
-            value = expression(decl.init());
-        } else {
-            // var x : int sans valeur : 0 ; double : 0.0 ; boolean : False ; sinon None (contrat §8)
-            String type = decl.type() == null ? "" : Types.unbox(decl.type()).name();
-            value = type.equals("int") ? "0" : type.equals("double") ? "0.0"
-                    : type.equals("boolean") ? "False" : "None";
+    /** Noms déjà pris par la classe Agent du runtime : un champ « state » écraserait l'état de l'agent. */
+    private static final Set<String> AGENT_MEMBERS = new HashSet<>(Arrays.asList(
+            "id", "parent_id", "state", "runtime", "info", "on_initialize", "on_destroy"));
+
+    /** Le nom Python d'un champ ou d'une méthode (après « self. »). */
+    private static String memberName(String name) {
+        return AGENT_MEMBERS.contains(name) ? name + "_" : pyName(name);
+    }
+
+    /**
+     * Les champs vont dans __init__, jamais au niveau de la classe : sinon une liste serait partagée
+     * entre tous les agents (contrat §8). Un agent sans champ n'a pas de __init__.
+     */
+    private void generateConstructor(SyntaxTree.AgentNode agent) {
+        boolean started = false;
+        for (SyntaxTree.Node member : agent.members()) {
+            if (!(member instanceof SyntaxTree.VarDecl)) continue;
+            if (!started) {
+                line("def __init__(self, runtime=None):");
+                indent++;
+                line("super().__init__(runtime)");
+                started = true;
+            }
+            SyntaxTree.VarDecl field = (SyntaxTree.VarDecl) member;
+            line("self." + memberName(field.name()) + " = " + initialValue(field));
         }
-        line(pyName(decl.name()) + " = " + value);
+        if (started) indent--;
+    }
+
+    /** def nom(self, a, b): puis le corps. */
+    private void generateMethod(SyntaxTree.MethodDecl method) {
+        StringBuilder header = new StringBuilder("def " + memberName(method.name()) + "(self");
+        for (SyntaxTree.Param param : method.params()) {
+            header.append(", ").append(pyName(param.name()));
+        }
+        line(header.append("):").toString());
+        indent++;
+        generateBlock(method.body());
+        indent--;
+    }
+
+    private void generateVarDecl(SyntaxTree.VarDecl decl) {
+        line(pyName(decl.name()) + " = " + initialValue(decl));
+    }
+
+    /** La valeur écrite, ou celle par défaut : int 0, double 0.0, boolean False, sinon None (contrat §8). */
+    private String initialValue(SyntaxTree.VarDecl decl) {
+        if (decl.init() != null) return expression(decl.init());
+        // pas de unbox : var x : Integer sans valeur vaut null en SARL, donc None
+        String type = decl.type() == null ? "" : decl.type().name();
+        return type.equals("int") ? "0" : type.equals("double") ? "0.0"
+                : type.equals("boolean") ? "False" : "None";
     }
 
     private void generateAssign(SyntaxTree.Assign assign) {
@@ -279,9 +332,9 @@ public final class PythonGenerator {
     }
 
     // =====================================================================================
-    //  MEMBRE 2 (PROVISOIRE) : opérateurs, appels, instruction-expression
-    //  Écrit par le Membre 3 avec les noms du contrat pour pouvoir avancer ; à remplacer par la PR du
-    //  Membre 2. IA : écrit avec l'aide de Claude.
+    //  MEMBRE 2 : opérateurs, appels, return, instruction-expression
+    //  Noms et aiguillages de la PR 0c du Membre 2. IA : écrit avec l'aide de Claude, à relire et à
+    //  expliquer par le Membre 2.
     // =====================================================================================
 
     /** Priorité Python (plus grand = plus prioritaire) : or 1, and 2, not 3, comparaisons 4, + - 5, * / 6, -x 7. */
@@ -340,6 +393,15 @@ public final class PythonGenerator {
         String operand = expression(u.operand());
         if (precedence(u.operand()) != ATOM) operand = "(" + operand + ")";
         return u.op().equals("!") ? "not " + operand : "-" + operand;
+    }
+
+    /** f(1, 2) -> self.f(1, 2) : f est toujours une méthode de l'agent. */
+    private String generateCall(SyntaxTree.Call call) {
+        return "self." + memberName(call.name()) + "(" + joinExpressions(call.arguments()) + ")";
+    }
+
+    private void generateReturn(SyntaxTree.ReturnStatement statement) {
+        line(statement.value() == null ? "return" : "return " + expression(statement.value()));
     }
 
     /** Un appel qui a une valeur (l.size(), l.get(0)...) : le type du receveur décide qui traduit. */

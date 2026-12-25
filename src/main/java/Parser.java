@@ -115,7 +115,7 @@ public final class Parser {
 
     // =====================================================================================
     //  COMMUN : aiguillage des membres d'un agent
-    //  <member>  → uses id <ids> | on <handler>        (factorisation à gauche du « on »)
+    //  <member>  → uses id <ids> | on <handler> | <vardecl> | <method>   (factorisation à gauche du « on »)
     //  <handler> → Initialize <block> | Destroy <guard> <block>
     // =====================================================================================
 
@@ -134,12 +134,12 @@ public final class Parser {
             throw error(Diagnostics.Code.UNSUPPORTED_FEATURE,
                     "seuls les handlers 'on Initialize' et 'on Destroy' sont supportés");
         }
-        // PR 0 (niveau 2) : champs et méthodes d'agent, à écrire par le Membre 1
+        // PR 0 (niveau 2) : champs et méthodes d'agent (Membre 1)
         if (check(Tag.VAR) || check(Tag.VAL)) {
-            throw notImplemented("Membre 1", "champ d'agent (var / val)");
+            return parseVarDecl(); // même méthode que pour une variable locale
         }
         if (check(Tag.DEF)) {
-            throw notImplemented("Membre 1", "méthode def");
+            return parseMethod();
         }
         throw error(Diagnostics.Code.UNSUPPORTED_FEATURE, "membre d'agent non supporté");
     }
@@ -437,8 +437,9 @@ public final class Parser {
     }
 
     // =====================================================================================
-    //  MEMBRE 1 (PROVISOIRE) : var / val, types, affectation
+    //  MEMBRE 1 (PROVISOIRE) : var / val, types, affectation, méthodes def
     //  <vardecl> → (var | val) id [ : <type> ] [ = <expr> ]
+    //  <method>  → def id ( [ <param> { , <param> } ] ) [ : <type> ] <bloc>      <param> → id : <type>
     //  <type>    → id [ < <type> { , <type> } > ]
     //  Écrit par le Membre 3 avec les noms du contrat pour pouvoir avancer ; à remplacer par la PR du
     //  Membre 1. IA : écrit avec l'aide de Claude.
@@ -474,12 +475,36 @@ public final class Parser {
         return new SyntaxTree.TypeRef(name.lexeme(), arguments, name.line(), name.column());
     }
 
+    /** Le token courant est DEF. def nom(a : int, b : int) : int { ... } */
+    private SyntaxTree.Node parseMethod() {
+        Token keyword = advance(); // def
+        Token name = expect(Tag.ID, Diagnostics.Code.MISSING_IDENTIFIER, "nom de méthode attendu après 'def'");
+        expect(Tag.LPAREN, Diagnostics.Code.SYNTAX_ERROR, "'(' attendu après le nom de la méthode");
+        List<SyntaxTree.Param> params = new ArrayList<>();
+        if (!check(Tag.RPAREN)) { // def f() { } : aucun paramètre
+            do {
+                Token param = expect(Tag.ID, Diagnostics.Code.MISSING_IDENTIFIER, "nom de paramètre attendu");
+                expect(Tag.COLON, Diagnostics.Code.SYNTAX_ERROR,
+                        "':' attendu : les paramètres sont typés (" + param.lexeme() + " : int)");
+                params.add(new SyntaxTree.Param(param.lexeme(), parseType(), param.line(), param.column()));
+            } while (match(Tag.COMMA));
+        }
+        expect(Tag.RPAREN, Diagnostics.Code.SYNTAX_ERROR, "')' attendu après les paramètres");
+        SyntaxTree.TypeRef returnType = null;
+        if (match(Tag.COLON)) {
+            returnType = parseType();
+        }
+        List<SyntaxTree.Statement> body = parseBlock();
+        return new SyntaxTree.MethodDecl(name.lexeme(), params, returnType, body,
+                keyword.line(), keyword.column());
+    }
+
     /** La cible est déjà lue ; le token courant est '='. */
     private SyntaxTree.Statement parseAssignRest(SyntaxTree.Expression target) {
         Token assign = advance(); // =
-        if (!(target instanceof SyntaxTree.VariableRef)) {
-            diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, target.line(), target.column(),
-                    "seule une variable peut être à gauche de '='");
+        if (!(target instanceof SyntaxTree.VariableRef) && !(target instanceof SyntaxTree.FieldRef)) {
+            diag.report(Diagnostics.Code.SYNTAX_ERROR, target.line(), target.column(),
+                    "on ne peut affecter qu'une variable ou un champ");
         }
         SyntaxTree.Expression value = parseExpression();
         match(Tag.SEMICOLON);
@@ -487,15 +512,17 @@ public final class Parser {
     }
 
     // =====================================================================================
-    //  MEMBRE 2 (PROVISOIRE) : expressions, appels, instructions qui commencent par un nom
+    //  MEMBRE 2 : expressions, appels, return, instructions qui commencent par un nom
     //  Une méthode par niveau de priorité, de la plus faible à la plus forte :
     //  <expr>   → <and> { || <and> }               <and> → <egal> { && <egal> }
     //  <egal>   → <comp> { (== | !=) <comp> }      <comp> → <add> { (< | > | <= | >=) <add> }
     //  <add>    → <mul> { (+ | -) <mul> }          <mul> → <unaire> { (* | /) <unaire> }
     //  <unaire> → (! | -) <unaire> | <postfixe>    <postfixe> → <primaire> { . id ( <args> ) }
-    //  <primaire> → chaine | nombre | true | false | id | ( <expr> ) | <collection> | <new>
-    //  Écrit par le Membre 3 avec les noms du contrat pour pouvoir avancer ; à remplacer par la PR du
-    //  Membre 2. IA : écrit avec l'aide de Claude.
+    //  <primaire> → chaine | nombre | true | false | ( <expr> ) | <collection> | <new>
+    //             | id [ ( <args> ) ] | this . id [ ( <args> ) ]
+    //  <return>  → return [ <expr> ]
+    //  Noms et aiguillages de la PR 0c du Membre 2. IA : écrit avec l'aide de Claude, à relire et à
+    //  expliquer par le Membre 2.
     // =====================================================================================
 
     private SyntaxTree.Expression parseExpression() {
@@ -586,10 +613,7 @@ public final class Parser {
         if (match(Tag.NUMBER)) return new SyntaxTree.NumberLiteral(t.lexeme(), t.line(), t.column());
         if (check(Tag.TRUE) || check(Tag.FALSE)) return parseBooleanExpression();
         if (match(Tag.ID)) {
-            if (check(Tag.LPAREN)) {
-                throw error(Diagnostics.Code.UNSUPPORTED_FEATURE,
-                        "appel de méthode de l'agent pas encore implémenté [TODO Membre 2]");
-            }
+            if (check(Tag.LPAREN)) return parseCall(t); // f(1, 2)
             return new SyntaxTree.VariableRef(t.lexeme(), t.line(), t.column());
         }
         if (match(Tag.LPAREN)) {
@@ -600,8 +624,23 @@ public final class Parser {
         // PR 0 (niveau 2) : aiguillages vers les collections (Membre 3)
         if (check(Tag.HASH)) return parseCollectionLiteral();
         if (check(Tag.NEW)) return parseNew();
-        if (check(Tag.THIS)) throw notImplemented("Membre 1", "this.champ");
+        if (match(Tag.THIS)) {
+            if (!match(Tag.DOT)) {
+                throw error(Diagnostics.Code.UNSUPPORTED_FEATURE, "this s'utilise seulement avec this.nom");
+            }
+            Token name = expect(Tag.ID, Diagnostics.Code.SYNTAX_ERROR, "nom attendu après 'this.'");
+            if (check(Tag.LPAREN)) return parseCall(name); // this.f(1) : pareil que f(1)
+            return new SyntaxTree.FieldRef(name.lexeme(), name.line(), name.column());
+        }
         throw error(Diagnostics.Code.SYNTAX_ERROR, "expression attendue");
+    }
+
+    /** Le nom est lu ; le token courant est '('. */
+    private SyntaxTree.Expression parseCall(Token name) {
+        advance(); // (
+        List<SyntaxTree.Expression> arguments = parseArguments();
+        expect(Tag.RPAREN, Diagnostics.Code.SYNTAX_ERROR, "')' attendu pour fermer l'appel");
+        return new SyntaxTree.Call(name.lexeme(), arguments, name.line(), name.column());
     }
 
     /** Lit « expr {, expr} » jusqu'à ')' (non consommée) ; liste vide si ')' arrive tout de suite. */
@@ -614,19 +653,31 @@ public final class Parser {
         return arguments;
     }
 
-    /** Instruction qui commence par un nom : liste.add(1)  ou  x = 5. */
+    /**
+     * Instruction qui commence par un nom ou this : x = 5, this.x = 5, f(1), liste.add(1).
+     * Factorisation à gauche : on lit d'abord la partie commune, puis '=' décide si c'est une affectation.
+     */
     private SyntaxTree.Statement parseIdStatement() {
-        Token first = peek();
-        SyntaxTree.Expression expression = parseExpression();
+        SyntaxTree.Expression first = parsePostfix();
         if (check(Tag.ASSIGN)) {
-            return parseAssignRest(expression);
+            return parseAssignRest(first); // Membre 1
+        }
+        if (!(first instanceof SyntaxTree.Call) && !(first instanceof SyntaxTree.MemberCall)) {
+            throw error(Diagnostics.Code.SYNTAX_ERROR, "une instruction est une affectation ou un appel");
         }
         match(Tag.SEMICOLON);
-        return new SyntaxTree.ExprStatement(expression, first.line(), first.column());
+        return new SyntaxTree.ExprStatement(first, first.line(), first.column());
     }
 
+    /** return valeur   ou   return  (suivi de '}' ou ';'). */
     private SyntaxTree.Statement parseReturn() {
-        throw notImplemented("Membre 2", "return");
+        Token keyword = advance(); // return
+        SyntaxTree.Expression value = null;
+        if (!check(Tag.RBRACE) && !check(Tag.SEMICOLON)) {
+            value = parseExpression();
+        }
+        match(Tag.SEMICOLON);
+        return new SyntaxTree.ReturnStatement(value, keyword.line(), keyword.column());
     }
 
     // =====================================================================================

@@ -312,6 +312,59 @@ public final class SyntaxTree {
         }
     }
 
+    /** Un paramètre de méthode : a : int  (Membre 1) */
+    public static final class Param extends Located {
+        private final String name;
+        private final TypeRef type;
+
+        public Param(String name, TypeRef type, int line, int column) {
+            super(line, column);
+            this.name = name;
+            this.type = type;
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public TypeRef type() {
+            return type;
+        }
+    }
+
+    /** def nom(a : int) : int { ... } ; returnType vaut null s'il n'est pas écrit  (Membre 1) */
+    public static final class MethodDecl extends Located {
+        private final String name;
+        private final List<Param> params;
+        private final TypeRef returnType;
+        private final List<Statement> body;
+
+        public MethodDecl(String name, List<Param> params, TypeRef returnType, List<Statement> body,
+                          int line, int column) {
+            super(line, column);
+            this.name = name;
+            this.params = Collections.unmodifiableList(params);
+            this.returnType = returnType;
+            this.body = Collections.unmodifiableList(body);
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public List<Param> params() {
+            return params;
+        }
+
+        public TypeRef returnType() {
+            return returnType;
+        }
+
+        public List<Statement> body() {
+            return body;
+        }
+    }
+
     /** x = valeur  (Membre 1) */
     public static final class Assign extends Located implements Statement {
         private final Expression target;
@@ -378,6 +431,40 @@ public final class SyntaxTree {
         }
     }
 
+    /** this.x : le champ x de l'agent  (Membre 2) */
+    public static final class FieldRef extends Located implements Expression {
+        private final String name;
+
+        public FieldRef(String name, int line, int column) {
+            super(line, column);
+            this.name = name;
+        }
+
+        public String name() {
+            return name;
+        }
+    }
+
+    /** f(1, 2) : appel d'une méthode de l'agent  (Membre 2) */
+    public static final class Call extends Located implements Expression {
+        private final String name;
+        private final List<Expression> arguments;
+
+        public Call(String name, List<Expression> arguments, int line, int column) {
+            super(line, column);
+            this.name = name;
+            this.arguments = Collections.unmodifiableList(arguments);
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public List<Expression> arguments() {
+            return arguments;
+        }
+    }
+
     /** liste.add(3), map.get("a") : receveur . nom ( arguments )  (Membre 2 ; traduit par M3 et M4) */
     public static final class MemberCall extends Located implements Expression {
         private final Expression receiver;
@@ -401,6 +488,20 @@ public final class SyntaxTree {
 
         public List<Expression> arguments() {
             return arguments;
+        }
+    }
+
+    /** return valeur  ou  return ; value vaut null s'il n'y a pas de valeur  (Membre 2) */
+    public static final class ReturnStatement extends Located implements Statement {
+        private final Expression value;
+
+        public ReturnStatement(Expression value, int line, int column) {
+            super(line, column);
+            this.value = value;
+        }
+
+        public Expression value() {
+            return value;
         }
     }
 
