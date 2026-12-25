@@ -9,7 +9,9 @@ public final class Diagnostics {
     public enum Code {
         SYNTAX_ERROR, UNEXPECTED_CHARACTER, MISSING_IDENTIFIER, MISSING_BRACE,
         UNSUPPORTED_FEATURE, DUPLICATE_DECLARATION, DUPLICATE_HANDLER, INVALID_HANDLER,
-        MALFORMED_SPAWN, UNKNOWN_AGENT_TYPE
+        MALFORMED_SPAWN, UNKNOWN_AGENT_TYPE,
+        // niveau 2 (contrat, §7) : PROVISOIRE, à aligner avec la PR 0a du Membre 1
+        UNKNOWN_SYMBOL, TYPE_MISMATCH, IMMUTABLE_ASSIGNMENT, WRONG_ARGUMENT_COUNT
     }
 
     /** Une erreur : code + position + message. (Java 11 : classe à la place d'un record.) */

@@ -1,0 +1,27 @@
+// Exemple complet du niveau 2 (contrat, §9) : les parties des 4 membres
+import java.util.List
+
+agent Counter {
+    var count : int = 0
+    val names = new ArrayList<String>()
+
+    def increment(step : int) : int {
+        var n = count + step
+        count = n
+        return n
+    }
+
+    on Initialize {
+        info("start")
+        var i = 0
+        while (i < 3) {
+            if (i == 1) {
+                info("one")
+            } else {
+                info("other")
+            }
+            i = i + 1
+        }
+        names.add("a")
+    }
+}

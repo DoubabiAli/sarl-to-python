@@ -153,7 +153,7 @@ Exemples (`examples/`) : `Empty.sarl`, `TwoAgents.sarl`, `InitDestroy.sarl`, `In
 
 **Suite : niveaux 2 + 3** (`var`/`val`, `def`, `if`/`while`, expressions, collections, imports). Le contrat
 commun et les fiches sont dans `docs/membres/NIVEAU2_CONTRAT.md` et `NIVEAU2_MEMBRE_1.md` à `_4.md`.
-Le code du niveau 2 n'est pas encore écrit : on commence par la « PR 0 » du contrat.
+Avancement au 25/12 (branche `membre3-controle-collections`, 130 tests Java) : parties des Membres 2, 3 et 4 en place ; celle du Membre 1 (`var` / `val`, `def`, types) est une version provisoire en attendant sa PR. `examples/Counter.sarl` utilise les quatre parties. Tableau : `NIVEAU2_CONTRAT.md`, §10.
 
 ### Décisions du groupe
 

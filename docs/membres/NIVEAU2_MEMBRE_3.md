@@ -39,6 +39,41 @@ class A(Agent):
 
 Temps estimé : 5 à 6 h, lecture comprise. Tu écris environ 150 lignes de Java et une douzaine de tests.
 
+## État (22/12/2026) : fait, branche `membre3-controle-collections`
+
+Tout ce que demande cette fiche est écrit et testé : la **PR 0d** (parcours `checkBlock` / `checkStatement`,
+`TypeInfo` passé au Semantic et au Générateur) et la mission (`if` / `else` / `while` avec `elif`, `List` et
+`Set`, `new`, opérations `add` / `get` / `size` / `contains`). Les 19 cas du tableau de l'étape 7 sont dans
+`ControlCollectionTest.java` (25 tests), plus `examples/Mien.sarl`.
+
+**Morceaux PROVISOIRES.** Pour pouvoir avancer sans le code des autres, le Membre 3 a écrit une version
+minimale de ce qui appartenait aux Membres 1, 2 et 4, **avec exactement les noms du contrat**. Chaque
+morceau porte le commentaire `PROVISOIRE` ou `[TODO Membre n]` dans le code.
+
+| Fichier | Provisoire, à remplacer par la PR du… | Méthodes ou classes |
+|---|---|---|
+| `SyntaxTree.java` | Membre 1 (PR 0a) | `TypeRef`, `VarDecl`, `Assign`, `BinaryOp`, `UnaryOp`, `MemberCall`, `ExprStatement`, et les nœuds du Membre 3 (`IfStatement`, `WhileStatement`, `ListLiteral`, `SetLiteral`, `NewObject`) |
+| `Types.java`, `TypeInfo.java` | Membre 1 (PR 0a) | tout le fichier |
+| `SymbolTable.java`, `Diagnostics.java` | Membre 1 (PR 0a) | champs `type` / `mutable`, `getLocal` ; codes `UNKNOWN_SYMBOL`, `TYPE_MISMATCH`, `IMMUTABLE_ASSIGNMENT`, `WRONG_ARGUMENT_COUNT` |
+| `Parser.java` | Membre 1 | `parseVarDecl`, `parseType`, `parseAssignRest`, `parseMethod` |
+| `Semantic.java` | Membre 1 | `declareMembers`, `declareMethod`, `declareVariable`, `checkMethod`, `alwaysReturns`, `checkType`, `checkVarDecl`, `checkAssign`, `resolveName`, `requireValue` |
+| `PythonGenerator.java` | Membre 1 | `pyName`, `memberName`, `generateConstructor`, `generateMethod`, `initialValue`, `generateVarDecl`, `generateAssign` |
+
+Les parties des Membres 2 et 4 ne sont plus provisoires (25/12) : il ne reste que celle du Membre 1.
+
+**Pour aligner quand la PR d'un membre arrive** : garder **sa** version de ses méthodes et supprimer la
+version provisoire ; si un nom diffère du contrat, renommer d'un côté (le contrat décide) ; puis
+`mvn test` : `ControlCollectionTest` doit rester vert. Les méthodes du Membre 3 (`parseIf`, `parseWhile`,
+`parseCollectionLiteral`, `parseNew`, `checkIf`, `checkWhile`, `typeOfCollectionLiteral`, `typeOfNew`,
+`typeOfListSetCall`, `generateIf`, `generateWhile`, `generateListLiteral`, `generateSetLiteral`,
+`generateNew`, `generateListSetCall`, `generateListSetStatement`) n'utilisent que les noms du contrat.
+
+Choix faits pendant l'écriture : `else { }` vide n'est pas écrit en Python (il ne fait rien) ;
+`x.contains(e)` donne `(e in x)` avec parenthèses, même dans `if (e in x):` (valide) ; une variable
+déclarée dans un `if` n'existe plus après (`UNKNOWN_SYMBOL`) ; `#[]` et `#{}` vides sont refusés par le Parser.
+
+---
+
 **Lis d'abord `docs/membres/NIVEAU2_CONTRAT.md`** (sous-ensemble, nœuds, règles du Python). Tes nœuds
 (`IfStatement`, `WhileStatement`, `ListLiteral`, `SetLiteral`, `NewObject`) **existent déjà** : ils sont écrits
 dans la PR 0 par le Membre 1. Tu ne modifies pas `SyntaxTree.java`.
