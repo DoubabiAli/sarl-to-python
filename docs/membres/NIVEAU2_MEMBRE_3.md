@@ -47,7 +47,7 @@ Tout ce que demande cette fiche est écrit et testé : la **PR 0d** (parcours `c
 `ControlCollectionTest.java` (25 tests), plus `examples/Mien.sarl`.
 
 **Morceaux PROVISOIRES.** Pour pouvoir avancer sans le code des autres, le Membre 3 a écrit une version
-minimale de ce qui appartient aux Membres 1, 2 et 4, **avec exactement les noms du contrat**. Chaque
+minimale de ce qui appartenait aux Membres 1, 2 et 4, **avec exactement les noms du contrat**. Chaque
 morceau porte le commentaire `PROVISOIRE` ou `[TODO Membre n]` dans le code.
 
 | Fichier | Provisoire, à remplacer par la PR du… | Méthodes ou classes |
@@ -55,13 +55,11 @@ morceau porte le commentaire `PROVISOIRE` ou `[TODO Membre n]` dans le code.
 | `SyntaxTree.java` | Membre 1 (PR 0a) | `TypeRef`, `VarDecl`, `Assign`, `BinaryOp`, `UnaryOp`, `MemberCall`, `ExprStatement`, et les nœuds du Membre 3 (`IfStatement`, `WhileStatement`, `ListLiteral`, `SetLiteral`, `NewObject`) |
 | `Types.java`, `TypeInfo.java` | Membre 1 (PR 0a) | tout le fichier |
 | `SymbolTable.java`, `Diagnostics.java` | Membre 1 (PR 0a) | champs `type` / `mutable`, `getLocal` ; codes `UNKNOWN_SYMBOL`, `TYPE_MISMATCH`, `IMMUTABLE_ASSIGNMENT`, `WRONG_ARGUMENT_COUNT` |
-| `Parser.java` | Membre 1 | `parseVarDecl`, `parseType`, `parseAssignRest` (et `var` / `val` / `def` d'agent : `notImplemented`) |
-| `Parser.java` | Membre 2 | `parseExpression` et ses niveaux, `parseUnary`, `parsePostfix`, `parsePrimary`, `parseArguments`, `parseIdStatement` (`parseReturn` : `notImplemented`) |
-| `Semantic.java` | Membre 1 | `declareMembers` (vide), `checkVarDecl`, `checkAssign`, `resolveName`, `requireValue` |
-| `Semantic.java` | Membre 2 | `checkExprStatement`, `typeOf` (`computeType`, `typeOfBinary`, `typeOfUnary`, `typeOfMemberCall`) |
-| `PythonGenerator.java` | Membre 1 | `pyName`, `generateVarDecl`, `generateAssign` |
-| `PythonGenerator.java` | Membre 2 | `generateBinary`, `generateUnary`, `generateMemberCall`, `generateExprStatement` |
-| tous | Membre 4 | squelettes `parseMapRest`, `parseImport`, `typeOfMapCall`, `typeOfNewMap`, `generateMapCall`, `generateMapStatement`, `generateNewMap` |
+| `Parser.java` | Membre 1 | `parseVarDecl`, `parseType`, `parseAssignRest`, `parseMethod` |
+| `Semantic.java` | Membre 1 | `declareMembers`, `declareMethod`, `declareVariable`, `checkMethod`, `alwaysReturns`, `checkType`, `checkVarDecl`, `checkAssign`, `resolveName`, `requireValue` |
+| `PythonGenerator.java` | Membre 1 | `pyName`, `memberName`, `generateConstructor`, `generateMethod`, `initialValue`, `generateVarDecl`, `generateAssign` |
+
+Les parties des Membres 2 et 4 ne sont plus provisoires (25/12) : il ne reste que celle du Membre 1.
 
 **Pour aligner quand la PR d'un membre arrive** : garder **sa** version de ses méthodes et supprimer la
 version provisoire ; si un nom diffère du contrat, renommer d'un côté (le contrat décide) ; puis

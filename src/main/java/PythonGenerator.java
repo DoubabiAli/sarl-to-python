@@ -203,6 +203,8 @@ public final class PythonGenerator {
             generateAssign((SyntaxTree.Assign) statement);                           // Membre 1
         } else if (statement instanceof SyntaxTree.ExprStatement) {
             generateExprStatement((SyntaxTree.ExprStatement) statement);             // Membre 2
+        } else if (statement instanceof SyntaxTree.ReturnStatement) {
+            generateReturn((SyntaxTree.ReturnStatement) statement);                  // Membre 2
         } else if (statement instanceof SyntaxTree.IfStatement) {
             generateIf((SyntaxTree.IfStatement) statement, false);                   // Membre 3
         } else if (statement instanceof SyntaxTree.WhileStatement) {
@@ -227,6 +229,10 @@ public final class PythonGenerator {
             return "field".equals(info.kindOf(expression)) ? "self." + memberName(name) : pyName(name);
         }
         // PR 0d (niveau 2) : aiguillage vers la méthode de chaque membre (contrat §6)
+        if (expression instanceof SyntaxTree.FieldRef) {
+            return "self." + memberName(((SyntaxTree.FieldRef) expression).name());      // Membre 2
+        }
+        if (expression instanceof SyntaxTree.Call) return generateCall((SyntaxTree.Call) expression);
         if (expression instanceof SyntaxTree.BinaryOp) return generateBinary((SyntaxTree.BinaryOp) expression);
         if (expression instanceof SyntaxTree.UnaryOp) return generateUnary((SyntaxTree.UnaryOp) expression);
         if (expression instanceof SyntaxTree.MemberCall) {
@@ -326,9 +332,9 @@ public final class PythonGenerator {
     }
 
     // =====================================================================================
-    //  MEMBRE 2 (PROVISOIRE) : opérateurs, appels, instruction-expression
-    //  Écrit par le Membre 3 avec les noms du contrat pour pouvoir avancer ; à remplacer par la PR du
-    //  Membre 2. IA : écrit avec l'aide de Claude.
+    //  MEMBRE 2 : opérateurs, appels, return, instruction-expression
+    //  Noms et aiguillages de la PR 0c du Membre 2. IA : écrit avec l'aide de Claude, à relire et à
+    //  expliquer par le Membre 2.
     // =====================================================================================
 
     /** Priorité Python (plus grand = plus prioritaire) : or 1, and 2, not 3, comparaisons 4, + - 5, * / 6, -x 7. */
@@ -387,6 +393,15 @@ public final class PythonGenerator {
         String operand = expression(u.operand());
         if (precedence(u.operand()) != ATOM) operand = "(" + operand + ")";
         return u.op().equals("!") ? "not " + operand : "-" + operand;
+    }
+
+    /** f(1, 2) -> self.f(1, 2) : f est toujours une méthode de l'agent. */
+    private String generateCall(SyntaxTree.Call call) {
+        return "self." + memberName(call.name()) + "(" + joinExpressions(call.arguments()) + ")";
+    }
+
+    private void generateReturn(SyntaxTree.ReturnStatement statement) {
+        line(statement.value() == null ? "return" : "return " + expression(statement.value()));
     }
 
     /** Un appel qui a une valeur (l.size(), l.get(0)...) : le type du receveur décide qui traduit. */

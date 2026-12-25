@@ -16,6 +16,8 @@ public final class Semantic {
     private final TypeInfo info;
     /** La portée globale (les agents) : gardée pour checkSpawn, appelé depuis checkStatement. */
     private SymbolTable global;
+    /** La portée de l'agent en cours (champs et méthodes) : pour this.x et f(1). */
+    private SymbolTable agentMembers;
     /** Ce que return doit renvoyer dans le corps en cours : void dans un handler ou une méthode sans type. */
     private SyntaxTree.TypeRef currentReturnType = Types.VOID;
 
@@ -63,6 +65,7 @@ public final class Semantic {
         checkDestroy(agent);          // MEMBRE 4 : au plus UN on Destroy par agent
 
         SymbolTable agentScope = global.openContext();
+        agentMembers = agentScope;
 
         // Passe A (MEMBRE 1) : déclarer champs et méthodes de l'agent dans sa portée
         declareMembers(agent, agentScope);
@@ -109,6 +112,8 @@ public final class Semantic {
             checkAssign((SyntaxTree.Assign) statement, scope);                      // Membre 1
         } else if (statement instanceof SyntaxTree.ExprStatement) {
             checkExprStatement((SyntaxTree.ExprStatement) statement, scope);        // Membre 2
+        } else if (statement instanceof SyntaxTree.ReturnStatement) {
+            checkReturn((SyntaxTree.ReturnStatement) statement, scope);             // Membre 2
         } else if (statement instanceof SyntaxTree.IfStatement) {
             checkIf((SyntaxTree.IfStatement) statement, scope);                     // Membre 3
         } else if (statement instanceof SyntaxTree.WhileStatement) {
@@ -274,22 +279,21 @@ public final class Semantic {
     private void checkAssign(SyntaxTree.Assign assign, SymbolTable scope) {
         SyntaxTree.TypeRef valueType = typeOf(assign.value(), scope);
         boolean hasValue = requireValue(valueType, assign.value());
-        if (!(assign.target() instanceof SyntaxTree.VariableRef)) {
-            return; // déjà signalé par le Parser
-        }
-        SyntaxTree.VariableRef target = (SyntaxTree.VariableRef) assign.target();
-        SymbolTable.Symbol symbol = resolveName(target, scope);
+        SyntaxTree.Expression target = assign.target(); // x ou this.x : garanti par le Parser
+        SymbolTable.Symbol symbol = target instanceof SyntaxTree.FieldRef
+                ? resolveField((SyntaxTree.FieldRef) target)
+                : resolveName((SyntaxTree.VariableRef) target, scope);
         if (symbol == null) return;
         if (!symbol.mutable()) {
             diag.report(Diagnostics.Code.IMMUTABLE_ASSIGNMENT, target.line(), target.column(),
-                    target.name() + ("param".equals(symbol.kind())
+                    symbol.lexeme() + ("param".equals(symbol.kind())
                             ? " est un paramètre : on ne peut pas le modifier"
                             : " est déclaré avec val : on ne peut pas le modifier"));
         }
         if (hasValue && symbol.type() != null && valueType != null
                 && !Types.isAssignable(symbol.type(), valueType)) {
             diag.report(Diagnostics.Code.TYPE_MISMATCH, assign.value().line(), assign.value().column(),
-                    "impossible de mettre un " + valueType + " dans " + target.name() + " : " + symbol.type());
+                    "impossible de mettre un " + valueType + " dans " + symbol.lexeme() + " : " + symbol.type());
         }
     }
 
@@ -317,18 +321,74 @@ public final class Semantic {
     }
 
     // =====================================================================================
-    //  MEMBRE 2 (PROVISOIRE) : types des expressions, instruction-expression
-    //  Écrit par le Membre 3 avec les noms du contrat pour pouvoir avancer ; à remplacer par la PR du
-    //  Membre 2. IA : écrit avec l'aide de Claude.
+    //  MEMBRE 2 : types des expressions, appels, return, instruction-expression
+    //  Noms et aiguillages de la PR 0c du Membre 2. IA : écrit avec l'aide de Claude, à relire et à
+    //  expliquer par le Membre 2.
     // =====================================================================================
 
-    /** Seuls les appels (liste.add(1)...) peuvent servir d'instruction. */
+    /** f(1) ou liste.add(1) comme instruction : le Parser garantit déjà que c'est un appel. */
     private void checkExprStatement(SyntaxTree.ExprStatement statement, SymbolTable scope) {
-        if (!(statement.expression() instanceof SyntaxTree.MemberCall)) {
-            diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, statement.line(), statement.column(),
-                    "cette expression ne fait rien : seul un appel peut servir d'instruction");
-        }
         typeOf(statement.expression(), scope); // void accepté ici : c'est une instruction
+    }
+
+    /** Compare la valeur renvoyée avec le type de retour de la méthode en cours (void dans un handler). */
+    private void checkReturn(SyntaxTree.ReturnStatement statement, SymbolTable scope) {
+        if (statement.value() == null) {
+            if (!Types.isVoid(currentReturnType)) {
+                mismatch(statement, "return doit renvoyer un " + currentReturnType);
+            }
+            return;
+        }
+        SyntaxTree.TypeRef type = typeOf(statement.value(), scope);
+        if (!requireValue(type, statement.value()) || type == null) return; // erreur déjà signalée
+        if (Types.isVoid(currentReturnType)) {
+            mismatch(statement.value(), "return avec une valeur dans un handler ou une méthode sans type de retour");
+        } else if (!Types.isAssignable(currentReturnType, type)) {
+            mismatch(statement.value(), "return doit renvoyer un " + currentReturnType + " (trouvé " + type + ")");
+        }
+    }
+
+    /** f(a, b) : la méthode existe, bon nombre d'arguments, bons types. Retourne son type de retour. */
+    private SyntaxTree.TypeRef checkCall(SyntaxTree.Call call, SymbolTable scope) {
+        List<SyntaxTree.TypeRef> types = new ArrayList<>();
+        boolean ok = true;
+        for (SyntaxTree.Expression argument : call.arguments()) {
+            SyntaxTree.TypeRef type = typeOf(argument, scope);
+            if (!requireValue(type, argument) || type == null) ok = false;
+            types.add(type);
+        }
+        // on cherche dans la portée de l'AGENT : une variable locale du même nom ne cache pas la méthode
+        SymbolTable.Symbol method = agentMembers.getLocal(call.name());
+        if (method == null || !"method".equals(method.kind())) {
+            diag.report(Diagnostics.Code.UNKNOWN_SYMBOL, call.line(), call.column(),
+                    "méthode inconnue : " + call.name());
+            return null;
+        }
+        info.setKind(call, "method");
+        List<SyntaxTree.TypeRef> expected = method.signature().parameterTypes();
+        if (types.size() != expected.size()) {
+            diag.report(Diagnostics.Code.WRONG_ARGUMENT_COUNT, call.line(), call.column(),
+                    call.name() + " attend " + expected.size() + " argument(s) (trouvé " + types.size() + ")");
+        } else if (ok) {
+            for (int i = 0; i < types.size(); i++) {
+                if (!Types.isAssignable(expected.get(i), types.get(i))) {
+                    mismatch(call.arguments().get(i), call.name() + " attend un " + expected.get(i)
+                            + " (trouvé " + types.get(i) + ")");
+                }
+            }
+        }
+        return method.signature().returnType();
+    }
+
+    /** this.x : cherche le champ dans la portée de l'agent ; null (et UNKNOWN_SYMBOL) s'il n'existe pas. */
+    private SymbolTable.Symbol resolveField(SyntaxTree.FieldRef ref) {
+        SymbolTable.Symbol field = agentMembers.getLocal(ref.name());
+        if (field == null || !"field".equals(field.kind())) {
+            diag.report(Diagnostics.Code.UNKNOWN_SYMBOL, ref.line(), ref.column(),
+                    "champ inconnu : this." + ref.name());
+            return null;
+        }
+        return field;
     }
 
     /** Le type d'une expression (null si inconnu : l'erreur est déjà signalée). Noté dans TypeInfo. */
@@ -348,6 +408,11 @@ public final class Semantic {
             SymbolTable.Symbol symbol = resolveName((SyntaxTree.VariableRef) e, scope);
             return symbol == null ? null : symbol.type();
         }
+        if (e instanceof SyntaxTree.FieldRef) {
+            SymbolTable.Symbol field = resolveField((SyntaxTree.FieldRef) e);
+            return field == null ? null : field.type();
+        }
+        if (e instanceof SyntaxTree.Call) return checkCall((SyntaxTree.Call) e, scope);
         if (e instanceof SyntaxTree.BinaryOp) return typeOfBinary((SyntaxTree.BinaryOp) e, scope);
         if (e instanceof SyntaxTree.UnaryOp) return typeOfUnary((SyntaxTree.UnaryOp) e, scope);
         if (e instanceof SyntaxTree.MemberCall) return typeOfMemberCall((SyntaxTree.MemberCall) e, scope);

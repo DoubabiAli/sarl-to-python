@@ -431,6 +431,40 @@ public final class SyntaxTree {
         }
     }
 
+    /** this.x : le champ x de l'agent  (Membre 2) */
+    public static final class FieldRef extends Located implements Expression {
+        private final String name;
+
+        public FieldRef(String name, int line, int column) {
+            super(line, column);
+            this.name = name;
+        }
+
+        public String name() {
+            return name;
+        }
+    }
+
+    /** f(1, 2) : appel d'une méthode de l'agent  (Membre 2) */
+    public static final class Call extends Located implements Expression {
+        private final String name;
+        private final List<Expression> arguments;
+
+        public Call(String name, List<Expression> arguments, int line, int column) {
+            super(line, column);
+            this.name = name;
+            this.arguments = Collections.unmodifiableList(arguments);
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public List<Expression> arguments() {
+            return arguments;
+        }
+    }
+
     /** liste.add(3), map.get("a") : receveur . nom ( arguments )  (Membre 2 ; traduit par M3 et M4) */
     public static final class MemberCall extends Located implements Expression {
         private final Expression receiver;

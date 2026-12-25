@@ -34,6 +34,19 @@ class A(Agent):
 
 Temps estimé : ta part de la PR 0 (0a) environ 1 h 30, puis 6 à 8 h pour ta partie (lecture comprise).
 
+## État (25/12/2026) : version PROVISOIRE dans le projet
+
+Le code du Membre 1 n'est pas encore sur GitHub. Une version provisoire, avec les noms du contrat, permet au
+reste du projet de marcher : nœuds, `Types`, `TypeInfo`, `var` / `val`, champs dans `__init__`, méthodes `def`.
+Dans le code, elle porte le commentaire `PROVISOIRE`. Quand la PR du Membre 1 arrive, on garde **sa**
+version ; `VariableMethodTest` et `ExpressionTest` doivent rester verts. Reste aussi la PR 0e
+(`GRAMMAIRE.md`, `TABLE_LL1.md` et le reste de `NIVEAU2_LIMITES.md` pour le niveau 2).
+
+Un champ ou une méthode dont le nom existe déjà dans la classe `Agent` du runtime (`id`, `state`,
+`runtime`...) reçoit un `_` à la fin, comme les mots réservés Python : sinon il écraserait l'état de l'agent.
+
+---
+
 **Lis d'abord `docs/membres/NIVEAU2_CONTRAT.md`** : il définit le sous-ensemble SARL, les nœuds, les noms
 des méthodes et les règles du Python généré. Cette fiche ne le répète pas.
 
