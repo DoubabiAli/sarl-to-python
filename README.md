@@ -182,6 +182,7 @@ et décisions : `docs/membres/NIVEAU4_CONTRAT.md`, puis une fiche par membre (`N
    (regex, NFA, DFA, FIRST, FOLLOW, table LL(1)). Utile pour comprendre la théorie derrière le projet.
 7. `docs/GUIDE_MEMBRES.md` : la vue d'ensemble de qui a fait quoi.
 8. `docs/membres/NIVEAU2_CONTRAT.md` : les décisions du niveau 2 ; `NIVEAU4_CONTRAT.md` : la suite du projet.
+9. `docs/PRESENTATION.md` : le plan de l'oral, la démonstration et les questions probables.
 
 ## 7. Comment travailler en groupe (Git)
 

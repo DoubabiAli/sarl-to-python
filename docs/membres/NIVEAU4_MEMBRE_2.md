@@ -1,16 +1,6 @@
 # Niveau 4, Membre 2 (Nour) : `emit`, `occurrence.champ` et l'exemple commun
 
-Lis d'abord `NIVEAU4_CONTRAT.md`. Branche : `membre2-emit`, créée depuis `main` après la fusion du squelette.
-Temps estimé : 5 h. **Pull Request ouverte mardi 5 janvier au soir.** Ta partie est fusionnée après les Membres 1 et 3.
-
-IA : fiche rédigée avec l'aide de Claude.
-
-## Partie A : relire tes expressions du niveau 2 (1 h)
-
-Tes appels, `return` et le typage ont été complétés avec une IA. Lis la section `MEMBRE 2` de `Parser`, `Semantic` et
-`PythonGenerator` : **tu devras l'expliquer à l'oral.**
-
-## Partie B : `emit` et `occurrence` (3 h)
+**Ta mission** : permettre à un agent d'envoyer un événement et de lire les données de celui qu'il reçoit.
 
 ```sarl
 on Pong {
@@ -18,52 +8,156 @@ on Pong {
 }
 ```
 
-devient
+doit devenir
 
 ```python
 def on_Pong(self, occurrence):
     self.runtime.emit(Ping(occurrence.value + 1))
 ```
 
-| Fichier | Méthode | À faire |
+Temps estimé : 5 h. **Pull Request ouverte mardi 5 janvier au soir.** Fusion après les Membres 1 et 3.
+
+**Lis d'abord `NIVEAU4_CONTRAT.md`** (sous-ensemble, nœuds, règles du Python). IA : fiche rédigée avec l'aide de Claude.
+
+---
+
+## Étape 0 : préparer ton poste (15 min)
+
+Attends que le squelette du Membre 3 soit dans `main` (samedi midi), puis :
+
+```bash
+git checkout main
+git pull
+git checkout -b membre2-emit
+```
+
+Dans IntelliJ, panneau Maven : `clean`, puis `test`. Tout doit être vert avant de commencer.
+
+## Étape 1 : relire tes expressions du niveau 2 (1 h)
+
+Tes appels, `return` et le calcul des types ont été complétés avec une IA. **Tu devras les expliquer à l'oral.** Lis les
+sections `MEMBRE 2` de `Parser`, `Semantic` et `PythonGenerator`, puis réponds à voix haute :
+
+- Pourquoi `1 + 2 * 3` donne-t-il `1 + (2 * 3)` ?
+- Que fait `checkCall`, ligne par ligne ? (Tu vas réutiliser la même idée.)
+- Pourquoi `typeOf` renvoie-t-il parfois `null` ?
+
+## Étape 2 : le Parser (45 min)
+
+```java
+private SyntaxTree.Statement parseEmit() {
+    Token keyword = advance();                                   // emit
+    expect(Tag.LPAREN, Diagnostics.Code.SYNTAX_ERROR, "'(' attendu après 'emit'");
+    SyntaxTree.Expression value = ???;                           // la méthode qui lit une valeur
+    if (!(value instanceof SyntaxTree.NewObject)) {
+        diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, value.line(), value.column(),
+                "écrire emit(new Evenement(...))");
+        throw new SyntaxError();
+    }
+    if (check(Tag.COMMA)) {                                      // emit(evenement, filtre) existe en SARL
+        throw error(Diagnostics.Code.UNSUPPORTED_FEATURE, "emit avec un filtre n'est pas supporté");
+    }
+    ???                                                          // fermer la parenthèse, ';' facultatif
+    return new SyntaxTree.EmitStatement((SyntaxTree.NewObject) value, keyword.line(), keyword.column());
+}
+```
+
+`parseOccurrence()` : lis `occurrence`, puis exige `.` (sinon `UNSUPPORTED_FEATURE`), puis un nom. Renvoie un
+`OccurrenceField(nom)`. Regarde comment `parsePrimary()` lit `this.x` : c'est presque pareil.
+
+Dans `checkCapacity`, accepte aussi `DefaultContextInteractions`. Le Membre 4 déplace ensuite cette vérification : en cas
+de conflit à la fusion, c'est **sa** version qu'on garde.
+
+## Étape 3 : le Semantic (1 h)
+
+`checkEmit(statement, scope)` :
+
+1. Calcule le type de **chaque** argument avec `typeOf`, et vérifie-le avec `requireValue`. Fais-le en premier, même si
+   l'événement n'existe pas : ainsi toutes les erreurs sont signalées.
+2. Cherche l'événement dans `events`. Absent : `UNKNOWN_SYMBOL`.
+3. Fais la liste des champs **sans valeur** (`field.init() == null`) : ce sont les paramètres attendus.
+4. Compare le nombre (`WRONG_ARGUMENT_COUNT`), puis chaque type avec `Types.isAssignable` (`TYPE_MISMATCH`).
+
+`typeOfOccurrenceField(node)` :
+
+```java
+if (currentEvent == null) { ??? }                                // hors d'un handler : UNSUPPORTED_FEATURE
+SymbolTable.Symbol field = eventFields.get(currentEvent.name()).getLocal(node.name());
+if (field == null) { ??? }                                       // champ inconnu : UNKNOWN_SYMBOL
+return ???;
+```
+
+**Attention à `spawn`** : les événements sont maintenant dans la même table que les agents. Dans `checkSpawn`, vérifie
+que le genre du nom est bien `"agent"`. Sinon `spawn(typeof(Ping))` serait accepté.
+
+## Étape 4 : le Générateur (30 min)
+
+- `generateEmit` : `self.runtime.emit(` + nom + `(` + arguments + `))`. `joinExpressions(...)` écrit déjà les arguments.
+- `generateOccurrenceField` : `"occurrence." + pyName(nom)`. Sans `pyName`, un champ `from` donnerait du Python invalide.
+
+## Étape 5 : les tests, `EmitTest.java` (45 min)
+
+Dans tous les tests, commence par `event Hello event Ping { val value : int }`. **Il te faut donc le code du
+Membre 1.** Dès que sa branche est sur GitHub : `git fetch`, puis `git merge origin/membre1-event`. Même chose avec
+`origin/membre3-event-handler` pour les tests avec `on Ping`. Avant cela, teste le Parser et les cas d'erreur.
+
+| Test | SARL (dans `on Initialize`, sauf indication) | Ce qu'on vérifie |
 |---|---|---|
-| `Parser` | `parseEmit()` | `emit ( valeur )`, `;` facultatif. La valeur doit être un `NewObject`, sinon `UNSUPPORTED_FEATURE` |
-| `Parser` | `parseOccurrence()` | `occurrence . nom`. `occurrence` seul : `UNSUPPORTED_FEATURE` |
-| `Parser` | `checkCapacity` | accepter aussi `DefaultContextInteractions` (le Membre 4 reprend ensuite cette vérification) |
-| `Semantic` | `checkEmit` | l'événement existe (`events`) ; un argument par champ sans valeur ; bons types |
-| `Semantic` | `typeOfOccurrenceField` | chercher le champ dans `eventFields`, pour l'événement `currentEvent` |
-| `PythonGenerator` | `generateEmit`, `generateOccurrenceField` | voir le contrat, §6 |
+| sans champ | `emit(new Hello())` | `self.runtime.emit(Hello())` |
+| avec champ | `emit(new Ping(1))` | `self.runtime.emit(Ping(1))` |
+| dans un `if` ; dans un `def` | `if (true) { emit(new Hello()) }` | la bonne indentation |
+| lire un champ | `on Ping { if (occurrence.value > 1) { } }` | `if occurrence.value > 1:` |
+| événement inconnu | `emit(new Zut())` | `UNKNOWN_SYMBOL` |
+| nombre d'arguments | `emit(new Ping())` | `WRONG_ARGUMENT_COUNT` |
+| type | `emit(new Ping("a"))` | `TYPE_MISMATCH` |
+| autre chose que `new` | `emit(1)` | `UNSUPPORTED_FEATURE` |
+| filtre | `emit(new Hello(), 1)` | `UNSUPPORTED_FEATURE` |
+| champ inconnu | `on Ping { info(occurrence.zzz) }` | `UNKNOWN_SYMBOL` |
+| hors d'un handler | `info(occurrence.value)` | `UNSUPPORTED_FEATURE` |
+| `occurrence` seul | `var x = occurrence` | `UNSUPPORTED_FEATURE` |
+| parenthèse oubliée | `emit(new Ping(1)` | `SYNTAX_ERROR` |
+| `spawn` d'un événement | `spawn(typeof(Ping))` | `UNKNOWN_AGENT_TYPE` |
 
-**Conseils**
+## Étape 6 : envoyer (15 min)
 
-- `checkEmit` ressemble à ton `checkCall` : même comptage, mêmes comparaisons avec `Types.isAssignable`.
-- Appelle `typeOf` sur **chaque argument**, même s'il y a déjà une erreur : le générateur a besoin de ces types.
-- `currentEvent` vaut `null` hors d'un handler d'événement : `occurrence.x` donne alors `UNSUPPORTED_FEATURE`.
-- Pour avancer sans les Membres 1 et 3, écris d'abord les tests du Parser. Tu peux aussi travailler sur une copie de
-  leurs branches dès qu'elles sont poussées.
+Ajoute tes lignes dans `GRAMMAIRE.md`, `ARBRE.md`, `GENERATEUR.md` et `NIVEAU2_LIMITES.md`, puis :
 
-## Partie C : l'exemple commun et la grammaire (1 h, après la fusion de mercredi)
+```bash
+git add .
+git commit -m "Membre 2 niveau 4 : emit et occurrence"
+git push -u origin membre2-emit
+```
 
-1. Écrire `examples/PingPong.sarl` (contrat, §7) et un test qui compare avec le Python attendu.
-2. Vérifier que `GRAMMAIRE.md` contient les règles des quatre membres, et ajouter les nouvelles lignes FIRST dans
-   `TABLE_LL1.md`. Toutes commencent par un mot réservé différent : la grammaire ne gagne aucun nouveau conflit.
+Ouvre la Pull Request vers `main`. Le Membre 1 la relit ; toi, tu relis celle du Membre 3.
 
-## Tests (`EmitTest.java`)
+## Étape 7 : l'exemple commun et la grammaire (1 h, jeudi 7, quand tout est fusionné)
 
-| Cas | Attendu |
-|---|---|
-| `emit(new Hello())` ; `emit(new Ping(1))` | `self.runtime.emit(Hello())` ; `self.runtime.emit(Ping(1))` |
-| `emit` dans un `if`, dans une méthode `def` | la bonne indentation |
-| `occurrence.value` dans une condition, un calcul, un argument | `occurrence.value` |
-| `emit(new Inconnu())` | `UNKNOWN_SYMBOL` |
-| mauvais nombre d'arguments ; mauvais type | `WRONG_ARGUMENT_COUNT` ; `TYPE_MISMATCH` |
-| `emit(1)` ; `emit(x)` | `UNSUPPORTED_FEATURE` |
-| champ inconnu : `occurrence.zzz` | `UNKNOWN_SYMBOL` |
-| `occurrence.value` dans `on Initialize` ou dans une méthode | `UNSUPPORTED_FEATURE` |
-| `emit(new Ping(1)` | `SYNTAX_ERROR` |
+1. Crée `examples/PingPong.sarl` avec le SARL du contrat, §7.
+2. Ajoute un test qui le transpile et compare avec le Python du contrat.
+3. Vérifie que `GRAMMAIRE.md` contient les règles des quatre membres.
+4. Dans `TABLE_LL1.md`, ajoute les FIRST des nouvelles règles. Chacune commence par un mot réservé différent : il n'y a pas
+   de nouveau conflit.
 
-## Questions possibles à l'oral
+## Checklist de fin
 
-- Comment sait-on que `occurrence.value` est un `int` ?
-- Pourquoi `1 + 2 * 3` donne-t-il le bon arbre sans table de priorités dans le Parser ?
-- Quel est le seul cas non LL(1) de la grammaire, et comment est-il résolu ?
+- [ ] `parseEmit`, `parseOccurrence`, `checkEmit`, `typeOfOccurrenceField`, `generateEmit`, `generateOccurrenceField` écrits
+- [ ] `spawn(typeof(Ping))` refusé
+- [ ] `EmitTest` vert, et tout `mvn clean test` aussi
+- [ ] `PingPong.sarl` se transpile comme dans le contrat
+- [ ] commentaires `// IA :` présents
+- [ ] je sais expliquer chaque ligne, y compris celles du niveau 2
+
+## Questions pour l'oral
+
+1. Comment sait-on que `occurrence.value` est un `int` ?
+2. Que se passe-t-il, du Lexer au Python, pour `emit(new Ping(1 + 2))` ?
+3. Pourquoi `occurrence.value` est-il refusé dans `on Initialize` ?
+4. Comment les priorités des opérateurs sont-elles gérées dans le Parser ?
+5. Pourquoi `7 / 2` devient-il `int(7 / 2)` ?
+6. Qui reçoit un événement émis ? L'agent qui l'émet aussi ?
+
+## Si tu es bloquée
+
+- Affiche les erreurs : `System.out.println(Transpiler.transpile("...").errors());`
+- `UNKNOWN_SYMBOL` sur un événement pourtant déclaré : le code du Membre 1 n'est pas encore dans ta branche.
+- Préviens le groupe **mardi au plus tard**, pas mercredi.

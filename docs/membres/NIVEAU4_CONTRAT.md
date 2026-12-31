@@ -27,7 +27,7 @@ La partie du Membre 4 ne dépend pas des trois autres. Si elle n'est pas prête 
 | **mardi 5 au soir** | **les 4 Pull Requests sont ouvertes** | tous |
 | mercredi 6 | relecture croisée, puis fusion dans l'ordre 1, 3, 2, 4 | tous |
 | jeudi 7 | exemple complet (§7), documentation, `mvn clean test` sur `main` | tous |
-| **vendredi 8** | **dernière version** ; répétition de l'oral | tous |
+| **vendredi 8** | **dernière version** ; répétition de l'oral (`docs/PRESENTATION.md`) | tous |
 | 9 et 10 janvier | marge : corrections seulement, aucune nouvelle fonction | |
 
 **Règle pour tenir la date** : ce qui n'est pas vert mercredi soir n'entre pas dans `main`. On garde alors l'erreur
