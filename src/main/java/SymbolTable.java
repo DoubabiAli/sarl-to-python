@@ -10,7 +10,7 @@ import java.util.List;
  */
 public final class SymbolTable {
     // PR 0a - signature de méthode ajoutée en Java 11, à relire par le groupe
-    /** Signature d'une méthode : types des paramètres et type de retour (null si absent). */
+    /** Signature d'une méthode : types des paramètres et type de retour (Types.VOID si absent). */
     public static final class MethodSignature {
         private final List<SyntaxTree.TypeRef> paramTypes;
         private final SyntaxTree.TypeRef returnType;
@@ -51,6 +51,16 @@ public final class SymbolTable {
             this.mutable = mutable;
             this.signature = signature;
         }
+
+        /** Symbole sans type ni signature : un agent (niveau 1). */
+        public Symbol(String lexeme, String kind, int line, int column) {
+            this(lexeme, kind, line, column, null, false, null);
+        }
+
+        /** Un champ, une variable locale ou un paramètre. */
+        public Symbol(String lexeme, String kind, int line, int column,
+                      SyntaxTree.TypeRef type, boolean mutable) {
+            this(lexeme, kind, line, column, type, mutable, null);
         }
 
         public String lexeme() {
@@ -68,7 +78,8 @@ public final class SymbolTable {
         public int column() {
             return column;
         }
-    public SyntaxTree.TypeRef type() {
+
+        public SyntaxTree.TypeRef type() {
             return type;
         }
 
@@ -100,7 +111,8 @@ public final class SymbolTable {
         }
         return null;
     }
-// PR 0a - getLocal pour détecter les doublons dans la même portée
+
+    // PR 0a - getLocal pour détecter les doublons dans la même portée
     /** Cherche le symbole uniquement dans la portée courante ; null si absent. */
     public Symbol getLocal(String identifier) {
         return table.get(identifier);

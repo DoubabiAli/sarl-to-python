@@ -80,8 +80,8 @@ public final class Parser {
         }
 
         return new SyntaxTree.ProgramNode(
-                agents,
                 imports,
+                agents,
                 first.line(),
                 first.column()
         );

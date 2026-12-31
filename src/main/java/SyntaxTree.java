@@ -123,6 +123,18 @@ public final class SyntaxTree {
         public List<TypeRef> arguments() {
             return arguments;
         }
+
+        /** Pour les messages d'erreur : Map<String, Integer>. */
+        @Override
+        public String toString() {
+            if (arguments.isEmpty()) return name;
+            StringBuilder sb = new StringBuilder(name).append('<');
+            for (int i = 0; i < arguments.size(); i++) {
+                if (i > 0) sb.append(", ");
+                sb.append(arguments.get(i));
+            }
+            return sb.append('>').toString();
+        }
     }
 
     /** Un paramètre typé d'une méthode : a : int */

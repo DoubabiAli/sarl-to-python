@@ -269,9 +269,9 @@ class Counter(Agent):
 1. **PR 0, répartie par fichier** : personne ne la porte seul, et deux personnes ne modifient jamais le
    même fichier.
 
-   | PR | Qui | Fichiers | Durée | État (25/12) |
+   | PR | Qui | Fichiers | Durée | État (31/12) |
    |---|---|---|---|---|
-   | 0a | Membre 1 | `SyntaxTree.java` (tous les nœuds, `imports`), `SymbolTable.java`, `TypeInfo.java`, `Types.java`, `Diagnostics.java` | 1 h 30 | version provisoire dans le projet ; celle du Membre 1 est attendue |
+   | 0a | Membre 1 | `SyntaxTree.java` (tous les nœuds, `imports`), `SymbolTable.java`, `TypeInfo.java`, `Types.java`, `Diagnostics.java` | 1 h 30 | **fait et intégré** (code du Membre 1) |
    | 0b | Membre 4 | `Tag.java`, `Lexer.java` (mots réservés, symboles, `getOperator`), `runtime/check_generated.py` | 1 h 30 à 2 h | **fait et fusionné** (PR #6) |
    | 0c | Membre 2 | `Parser.java` (aiguillages, ensembles de synchronisation, squelettes `notImplemented`) | 1 h 30 | **fait et fusionné** (`pr0c-parser`), méthodes du Membre 2 complétées |
    | 0d | Membre 3 | `Semantic.java`, `PythonGenerator.java`, `Transpiler.java` (parcours, `TypeInfo`, squelettes) | 1 h 30 à 2 h | **fait** (branche `membre3-controle-collections`, avec la mission du Membre 3 et des versions provisoires de 0a / 0c : voir `NIVEAU2_MEMBRE_3.md`, « État ») |

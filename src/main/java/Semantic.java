@@ -175,7 +175,7 @@ public final class Semantic {
         SyntaxTree.TypeRef returnType = method.returnType() == null ? Types.VOID : method.returnType();
         if (!Types.isVoid(returnType)) checkType(returnType);
         agentScope.declare(method.name(), new SymbolTable.Symbol(method.name(), "method", method.line(),
-                method.column(), null, false, new SymbolTable.Signature(parameterTypes, returnType)));
+                method.column(), null, false, new SymbolTable.MethodSignature(parameterTypes, returnType)));
     }
 
     private void reportDuplicateMember(String name, SyntaxTree.Node node) {
@@ -365,7 +365,7 @@ public final class Semantic {
             return null;
         }
         info.setKind(call, "method");
-        List<SyntaxTree.TypeRef> expected = method.signature().parameterTypes();
+        List<SyntaxTree.TypeRef> expected = method.signature().paramTypes();
         if (types.size() != expected.size()) {
             diag.report(Diagnostics.Code.WRONG_ARGUMENT_COUNT, call.line(), call.column(),
                     call.name() + " attend " + expected.size() + " argument(s) (trouvé " + types.size() + ")");
@@ -593,7 +593,7 @@ public final class Semantic {
         SyntaxTree.TypeRef element = Types.elementType(receiver);
         switch (call.name()) {
             case "add":
-                if (Types.isImmutable(receiver)) {
+                if (Types.isImmutableLiteral(receiver)) {
                     diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, call.line(), call.column(),
                             "littéral immuable : add impossible, utiliser new " + (list ? "ArrayList" : "HashSet")
                                     + "<T>()");
@@ -663,7 +663,7 @@ public final class Semantic {
         SyntaxTree.TypeRef value = receiver.arguments().get(1);
         switch (call.name()) {
             case "put":
-                if (Types.isImmutable(receiver)) {
+                if (Types.isImmutableLiteral(receiver)) {
                     diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, call.line(), call.column(),
                             "littéral immuable : put impossible");
                     return null;

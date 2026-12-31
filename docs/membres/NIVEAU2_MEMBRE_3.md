@@ -52,14 +52,11 @@ morceau porte le commentaire `PROVISOIRE` ou `[TODO Membre n]` dans le code.
 
 | Fichier | Provisoire, à remplacer par la PR du… | Méthodes ou classes |
 |---|---|---|
-| `SyntaxTree.java` | Membre 1 (PR 0a) | `TypeRef`, `VarDecl`, `Assign`, `BinaryOp`, `UnaryOp`, `MemberCall`, `ExprStatement`, et les nœuds du Membre 3 (`IfStatement`, `WhileStatement`, `ListLiteral`, `SetLiteral`, `NewObject`) |
-| `Types.java`, `TypeInfo.java` | Membre 1 (PR 0a) | tout le fichier |
-| `SymbolTable.java`, `Diagnostics.java` | Membre 1 (PR 0a) | champs `type` / `mutable`, `getLocal` ; codes `UNKNOWN_SYMBOL`, `TYPE_MISMATCH`, `IMMUTABLE_ASSIGNMENT`, `WRONG_ARGUMENT_COUNT` |
 | `Parser.java` | Membre 1 | `parseVarDecl`, `parseType`, `parseAssignRest`, `parseMethod` |
 | `Semantic.java` | Membre 1 | `declareMembers`, `declareMethod`, `declareVariable`, `checkMethod`, `alwaysReturns`, `checkType`, `checkVarDecl`, `checkAssign`, `resolveName`, `requireValue` |
 | `PythonGenerator.java` | Membre 1 | `pyName`, `memberName`, `generateConstructor`, `generateMethod`, `initialValue`, `generateVarDecl`, `generateAssign` |
 
-Les parties des Membres 2 et 4 ne sont plus provisoires (25/12) : il ne reste que celle du Membre 1.
+Il ne reste de provisoire (31/12) que ces méthodes du Membre 1 : sa PR 0a (nœuds, types, symboles) est intégrée.
 
 **Pour aligner quand la PR d'un membre arrive** : garder **sa** version de ses méthodes et supprimer la
 version provisoire ; si un nom diffère du contrat, renommer d'un côté (le contrat décide) ; puis

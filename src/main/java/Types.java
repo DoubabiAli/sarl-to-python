@@ -1,3 +1,4 @@
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -107,5 +108,48 @@ public final class Types {
         }
 
         return false;
+    }
+
+    // =====================================================================================
+    //  Raccourcis utilisés par Semantic et PythonGenerator (Membres 2, 3 et 4)
+    //  IA : ajoutés avec l'aide de Claude pour relier la classe du Membre 1 au reste du projet
+    // =====================================================================================
+
+    public static final SyntaxTree.TypeRef INT = of("int");
+    public static final SyntaxTree.TypeRef DOUBLE = of("double");
+    public static final SyntaxTree.TypeRef BOOLEAN = of("boolean");
+    public static final SyntaxTree.TypeRef STRING = of("String");
+
+    /** Fabrique un type sans position (types calculés par le Semantic). */
+    public static SyntaxTree.TypeRef of(String name, SyntaxTree.TypeRef... arguments) {
+        return new SyntaxTree.TypeRef(name, Arrays.asList(arguments), 0, 0);
+    }
+
+    public static boolean isInt(SyntaxTree.TypeRef type) {
+        return type != null && "int".equals(unbox(type.name()));
+    }
+
+    public static boolean isString(SyntaxTree.TypeRef type) {
+        return type != null && "String".equals(type.name());
+    }
+
+    /** List, ArrayList, ou un littéral #[...] (ImmutableList). */
+    public static boolean isList(SyntaxTree.TypeRef type) {
+        return type != null && Arrays.asList("List", "ArrayList", "ImmutableList").contains(type.name());
+    }
+
+    /** Set, HashSet, ou un littéral #{...} (ImmutableSet). */
+    public static boolean isSet(SyntaxTree.TypeRef type) {
+        return type != null && Arrays.asList("Set", "HashSet", "ImmutableSet").contains(type.name());
+    }
+
+    /** Map, HashMap, TreeMap, ou un littéral #{k -> v} (ImmutableMap). */
+    public static boolean isMap(SyntaxTree.TypeRef type) {
+        return type != null && Arrays.asList("Map", "HashMap", "TreeMap", "ImmutableMap").contains(type.name());
+    }
+
+    /** Le type des éléments d'une liste ou d'un ensemble (List<T> -> T), null s'il manque. */
+    public static SyntaxTree.TypeRef elementType(SyntaxTree.TypeRef collection) {
+        return collection.arguments().isEmpty() ? null : collection.arguments().get(0);
     }
 }
