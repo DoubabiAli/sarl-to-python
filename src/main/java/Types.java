@@ -1,119 +1,111 @@
-import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 /**
- * Les règles de types du niveau 2 (docs/membres/NIVEAU2_CONTRAT.md, §5).
- * Tout le monde APPELLE ces méthodes, personne ne réécrit les règles ailleurs.
- *
- * PROVISOIRE : ce fichier appartient à la PR 0a du Membre 1. Il est écrit ici avec les noms du contrat
- * pour que le Membre 3 puisse avancer ; à aligner avec la version du Membre 1 quand sa PR arrive.
- * IA : écrit avec l'aide de Claude.
+ * Règles de compatibilité des types partagées par les 4 membres (PR 0a - Membre 1).
  */
 public final class Types {
+
+    /** Type spécial représentant l'absence de valeur (ex. retour de add / put). */
+    public static final SyntaxTree.TypeRef VOID =
+            new SyntaxTree.TypeRef("void", Collections.emptyList(), 0, 0);
+
+    private static final Set<String> IMMUTABLE_LITERALS =
+            Set.of("ImmutableList", "ImmutableSet", "ImmutableMap");
 
     private Types() {
     }
 
-    public static final SyntaxTree.TypeRef INT = of("int");
-    public static final SyntaxTree.TypeRef DOUBLE = of("double");
-    public static final SyntaxTree.TypeRef BOOLEAN = of("boolean");
-    public static final SyntaxTree.TypeRef STRING = of("String");
-    /** Le type de add / put : il n'a pas de valeur (voir requireValue dans Semantic). */
-    public static final SyntaxTree.TypeRef VOID = of("void");
-
-    /** Fabrique un type sans position (types calculés par le Semantic). */
-    public static SyntaxTree.TypeRef of(String name, SyntaxTree.TypeRef... arguments) {
-        return new SyntaxTree.TypeRef(name, new ArrayList<>(Arrays.asList(arguments)), 0, 0);
-    }
-
-    /** Types boîtes : Integer -> int, Double -> double, Boolean -> boolean. */
-    public static SyntaxTree.TypeRef unbox(SyntaxTree.TypeRef t) {
-        switch (t.name()) {
-            case "Integer": return INT;
-            case "Double": return DOUBLE;
-            case "Boolean": return BOOLEAN;
-            default: return t;
+    /** Normalise un nom de type boîte vers son équivalent primitif. */
+    public static String unbox(String typeName) {
+        if (typeName == null) return null;
+        switch (typeName) {
+            case "Integer":
+                return "int";
+            case "Double":
+                return "double";
+            case "Boolean":
+                return "boolean";
+            default:
+                return typeName;
         }
     }
 
-    public static boolean isVoid(SyntaxTree.TypeRef t) {
-        return t != null && t.name().equals("void");
+    /** Normalise un TypeRef boîte (Integer -> int, Double -> double, Boolean -> boolean). */
+    public static SyntaxTree.TypeRef unbox(SyntaxTree.TypeRef type) {
+        if (type == null) return null;
+        String base = unbox(type.name());
+        if (base.equals(type.name())) {
+            return type;
+        }
+        return new SyntaxTree.TypeRef(base, type.arguments(), type.line(), type.column());
     }
 
-    public static boolean isBoolean(SyntaxTree.TypeRef t) {
-        return unbox(t).name().equals("boolean");
+    public static boolean isNumeric(SyntaxTree.TypeRef type) {
+        if (type == null) return false;
+        String base = unbox(type.name());
+        return "int".equals(base) || "double".equals(base);
     }
 
-    public static boolean isInt(SyntaxTree.TypeRef t) {
-        return unbox(t).name().equals("int");
+    public static boolean isBoolean(SyntaxTree.TypeRef type) {
+        if (type == null) return false;
+        return "boolean".equals(unbox(type.name()));
     }
 
-    public static boolean isNumeric(SyntaxTree.TypeRef t) {
-        String n = unbox(t).name();
-        return n.equals("int") || n.equals("double");
+    public static boolean isVoid(SyntaxTree.TypeRef type) {
+        return type != null && "void".equals(type.name());
     }
 
-    public static boolean isString(SyntaxTree.TypeRef t) {
-        return t.name().equals("String");
+    public static boolean isImmutableLiteral(SyntaxTree.TypeRef type) {
+        return type != null && IMMUTABLE_LITERALS.contains(type.name());
     }
 
-    /** List, ArrayList, ou un littéral #[...] (ImmutableList). */
-    public static boolean isList(SyntaxTree.TypeRef t) {
-        String n = t.name();
-        return n.equals("List") || n.equals("ArrayList") || n.equals("ImmutableList");
+    /** Compare deux types en normalisant les types boîtes et les arguments génériques. */
+    public static boolean sameType(SyntaxTree.TypeRef a, SyntaxTree.TypeRef b) {
+        if (a == null || b == null) return false;
+        if (!unbox(a.name()).equals(unbox(b.name()))) return false;
+        return sameArguments(a.arguments(), b.arguments());
     }
 
-    /** Set, HashSet, ou un littéral #{...} (ImmutableSet). */
-    public static boolean isSet(SyntaxTree.TypeRef t) {
-        String n = t.name();
-        return n.equals("Set") || n.equals("HashSet") || n.equals("ImmutableSet");
-    }
-
-    /** Map, HashMap, TreeMap, ou un littéral #{k -> v} (ImmutableMap). */
-    public static boolean isMap(SyntaxTree.TypeRef t) {
-        String n = t.name();
-        return n.equals("Map") || n.equals("HashMap") || n.equals("TreeMap") || n.equals("ImmutableMap");
-    }
-
-    /** Un littéral (#[...], #{...}) : on peut le lire, pas le modifier. */
-    public static boolean isImmutable(SyntaxTree.TypeRef t) {
-        return t.name().startsWith("Immutable");
-    }
-
-    /** Même type, en ignorant les boîtes (int == Integer) et en comparant les génériques. */
-    public static boolean same(SyntaxTree.TypeRef a, SyntaxTree.TypeRef b) {
-        a = unbox(a);
-        b = unbox(b);
-        if (!a.name().equals(b.name()) || a.arguments().size() != b.arguments().size()) return false;
-        for (int i = 0; i < a.arguments().size(); i++) {
-            if (!same(a.arguments().get(i), b.arguments().get(i))) return false;
+    private static boolean sameArguments(List<SyntaxTree.TypeRef> a, List<SyntaxTree.TypeRef> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) {
+            if (!sameType(a.get(i), b.get(i))) return false;
         }
         return true;
     }
 
-    /** Peut-on mettre une valeur de type « value » là où « target » est attendu ? */
-    public static boolean isAssignable(SyntaxTree.TypeRef target, SyntaxTree.TypeRef value) {
-        if (same(target, value)) return true;
-        // int est accepté là où double est attendu (pas l'inverse)
-        if (unbox(target).name().equals("double") && unbox(value).name().equals("int")) return true;
-        // ArrayList<T> comme List<T>, HashSet<T> comme Set<T>, HashMap/TreeMap<K,V> comme Map<K,V>
-        // (un littéral Immutable* n'est PAS accepté : contrat §5)
-        String declared = target.name();
-        String actual = value.name();
-        boolean alias = (declared.equals("List") && actual.equals("ArrayList"))
-                || (declared.equals("Set") && actual.equals("HashSet"))
-                || (declared.equals("Map") && (actual.equals("HashMap") || actual.equals("TreeMap")));
-        if (!alias || target.arguments().size() != value.arguments().size()) return false;
-        for (int i = 0; i < target.arguments().size(); i++) {
-            if (!same(target.arguments().get(i), value.arguments().get(i))) return false;
-        }
-        return true;
-    }
+    /**
+     * Vrai si une valeur de type « source » peut être affectée à une cible de type « target ».
+     */
+    public static boolean isAssignable(SyntaxTree.TypeRef target, SyntaxTree.TypeRef source) {
+        if (target == null || source == null) return false;
+        if (isVoid(target) || isVoid(source)) return false;
 
-    /** Le type des éléments d'une liste ou d'un ensemble (List<T> -> T), null s'il manque. */
-    public static SyntaxTree.TypeRef elementType(SyntaxTree.TypeRef collection) {
-        List<SyntaxTree.TypeRef> args = collection.arguments();
-        return args.isEmpty() ? null : args.get(0);
+        if (sameType(target, source)) {
+            return true;
+        }
+
+        String t = unbox(target.name());
+        String s = unbox(source.name());
+
+        // int -> double autorisé (pas l'inverse)
+        if ("double".equals(t) && "int".equals(s)) {
+            return true;
+        }
+
+        // Collections mutables vers leur interface (arguments génériques identiques)
+        if ("List".equals(t) && "ArrayList".equals(s)) {
+            return sameArguments(target.arguments(), source.arguments());
+        }
+        if ("Set".equals(t) && "HashSet".equals(s)) {
+            return sameArguments(target.arguments(), source.arguments());
+        }
+        if ("Map".equals(t) && ("HashMap".equals(s) || "TreeMap".equals(s))) {
+            return sameArguments(target.arguments(), source.arguments());
+        }
+
+        return false;
     }
 }

@@ -1,27 +1,29 @@
-import java.util.Collections;
-import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 /**
  * Table des symboles en chaîne de portées.
  * Une table par portée ; si un nom n'est pas trouvé ici, on cherche dans la portée englobante.
  * Ici : une portée globale qui contient les noms d'agents.
  */
 public final class SymbolTable {
-
-    /** La signature d'une méthode : types des paramètres (dans l'ordre) et type de retour (void s'il n'y en a pas). */
-    public static final class Signature {
-        private final List<SyntaxTree.TypeRef> parameterTypes;
+    // PR 0a - signature de méthode ajoutée en Java 11, à relire par le groupe
+    /** Signature d'une méthode : types des paramètres et type de retour (null si absent). */
+    public static final class MethodSignature {
+        private final List<SyntaxTree.TypeRef> paramTypes;
         private final SyntaxTree.TypeRef returnType;
 
-        public Signature(List<SyntaxTree.TypeRef> parameterTypes, SyntaxTree.TypeRef returnType) {
-            this.parameterTypes = Collections.unmodifiableList(parameterTypes);
+        public MethodSignature(List<SyntaxTree.TypeRef> paramTypes, SyntaxTree.TypeRef returnType) {
+            this.paramTypes = paramTypes == null
+                    ? Collections.emptyList()
+                    : Collections.unmodifiableList(new ArrayList<>(paramTypes));
             this.returnType = returnType;
         }
 
-        public List<SyntaxTree.TypeRef> parameterTypes() {
-            return parameterTypes;
+        public List<SyntaxTree.TypeRef> paramTypes() {
+            return paramTypes;
         }
 
         public SyntaxTree.TypeRef returnType() {
@@ -35,22 +37,12 @@ public final class SymbolTable {
         private final String kind;
         private final int line;
         private final int column;
-        // niveau 2 (contrat, §5) : PROVISOIRE, à aligner avec la PR 0a du Membre 1
-        private final SyntaxTree.TypeRef type;   // null si inconnu (agent, ou erreur déjà signalée)
-        private final boolean mutable;           // var : true ; val : false
-        private final Signature signature;       // seulement pour une méthode, sinon null
-
-        public Symbol(String lexeme, String kind, int line, int column) {
-            this(lexeme, kind, line, column, null, false);
-        }
+        private final SyntaxTree.TypeRef type;
+        private final boolean mutable;
+        private final MethodSignature signature;
 
         public Symbol(String lexeme, String kind, int line, int column,
-                      SyntaxTree.TypeRef type, boolean mutable) {
-            this(lexeme, kind, line, column, type, mutable, null);
-        }
-
-        public Symbol(String lexeme, String kind, int line, int column,
-                      SyntaxTree.TypeRef type, boolean mutable, Signature signature) {
+                      SyntaxTree.TypeRef type, boolean mutable, MethodSignature signature) {
             this.lexeme = lexeme;
             this.kind = kind;
             this.line = line;
@@ -59,17 +51,6 @@ public final class SymbolTable {
             this.mutable = mutable;
             this.signature = signature;
         }
-
-        public Signature signature() {
-            return signature;
-        }
-
-        public SyntaxTree.TypeRef type() {
-            return type;
-        }
-
-        public boolean mutable() {
-            return mutable;
         }
 
         public String lexeme() {
@@ -86,6 +67,17 @@ public final class SymbolTable {
 
         public int column() {
             return column;
+        }
+    public SyntaxTree.TypeRef type() {
+            return type;
+        }
+
+        public boolean mutable() {
+            return mutable;
+        }
+
+        public MethodSignature signature() {
+            return signature;
         }
     }
 
@@ -108,8 +100,8 @@ public final class SymbolTable {
         }
         return null;
     }
-
-    /** Cherche seulement dans CETTE portée (pour les doublons). Niveau 2, contrat §5. */
+// PR 0a - getLocal pour détecter les doublons dans la même portée
+    /** Cherche le symbole uniquement dans la portée courante ; null si absent. */
     public Symbol getLocal(String identifier) {
         return table.get(identifier);
     }
