@@ -275,7 +275,7 @@ class Counter(Agent):
    | 0b | Membre 4 | `Tag.java`, `Lexer.java` (mots réservés, symboles, `getOperator`), `runtime/check_generated.py` | 1 h 30 à 2 h | **fait et fusionné** (PR #6) |
    | 0c | Membre 2 | `Parser.java` (aiguillages, ensembles de synchronisation, squelettes `notImplemented`) | 1 h 30 | **fait et fusionné** (`pr0c-parser`), méthodes du Membre 2 complétées |
    | 0d | Membre 3 | `Semantic.java`, `PythonGenerator.java`, `Transpiler.java` (parcours, `TypeInfo`, squelettes) | 1 h 30 à 2 h | **fait** (branche `membre3-controle-collections`, avec la mission du Membre 3 et des versions provisoires de 0a / 0c : voir `NIVEAU2_MEMBRE_3.md`, « État ») |
-   | 0e | Membre 1 | `GRAMMAIRE.md`, `TABLE_LL1.md`, `NIVEAU2_LIMITES.md` (après 0a à 0d) | 1 h | à faire |
+   | 0e | Membre 1 | `GRAMMAIRE.md`, `TABLE_LL1.md`, `NIVEAU2_LIMITES.md` (après 0a à 0d) | 1 h | **fait**, à relire par le Membre 1 |
 
    Les PR 0a à 0d s'**écrivent en parallèle** (chacun connaît les noms grâce à ce document) ; seule la
    **fusion** est ordonnée : 0a d'abord (les autres en ont besoin pour compiler), puis 0b, puis 0c et 0d.

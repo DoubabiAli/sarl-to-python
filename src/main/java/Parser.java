@@ -423,8 +423,29 @@ public final class Parser {
         if (check(Tag.IF)) return parseIf();                             // Membre 3
         if (check(Tag.WHILE)) return parseWhile();                       // Membre 3
         if (check(Tag.RETURN)) return parseReturn();                     // Membre 2
+        if (check(Tag.ID) && UNSUPPORTED_STATEMENTS.contains(peek().lexeme())) throw unsupportedStatement();
         if (check(Tag.ID) || check(Tag.THIS)) return parseIdStatement(); // Membre 2
         throw error(Diagnostics.Code.UNSUPPORTED_FEATURE, "instruction non supportée");
+    }
+
+    /** Instructions SARL hors du sous-ensemble (contrat §2) : lues comme des ID par le Lexer. */
+    private static final List<String> UNSUPPORTED_STATEMENTS =
+            List.of("for", "switch", "do", "try", "throw", "break", "continue");
+
+    /** Signale l'instruction, puis saute son mot-clé et ses parenthèses pour ne donner qu'une seule erreur. */
+    // IA : écrit avec l'aide de Claude
+    private SyntaxError unsupportedStatement() {
+        SyntaxError err = error(Diagnostics.Code.UNSUPPORTED_FEATURE, "instruction SARL non supportée");
+        advance();
+        if (match(Tag.LPAREN)) {
+            int depth = 1;
+            while (depth > 0 && !check(Tag.EOF)) {
+                Token t = advance();
+                if (t.tag() == Tag.LPAREN) depth++;
+                else if (t.tag() == Tag.RPAREN) depth--;
+            }
+        }
+        return err;
     }
 
     private SyntaxTree.Statement parseInfo() {
@@ -479,6 +500,9 @@ public final class Parser {
     private SyntaxTree.Node parseMethod() {
         Token keyword = advance(); // def
         Token name = expect(Tag.ID, Diagnostics.Code.MISSING_IDENTIFIER, "nom de méthode attendu après 'def'");
+        if (check(Tag.LT)) {
+            throw error(Diagnostics.Code.UNSUPPORTED_FEATURE, "méthode générique non supportée");
+        }
         expect(Tag.LPAREN, Diagnostics.Code.SYNTAX_ERROR, "'(' attendu après le nom de la méthode");
         List<SyntaxTree.Param> params = new ArrayList<>();
         if (!check(Tag.RPAREN)) { // def f() { } : aucun paramètre
@@ -547,6 +571,7 @@ public final class Parser {
         SyntaxTree.Expression left = parseComparison();
         while (check(Tag.EQ) || check(Tag.NEQ)) {
             Token op = advance();
+            if (check(Tag.ASSIGN)) throw unsupportedOperator(op.lexeme() + "="); // === et !==
             left = new SyntaxTree.BinaryOp(op.lexeme(), left, parseComparison(), op.line(), op.column());
         }
         return left;
@@ -574,6 +599,7 @@ public final class Parser {
         SyntaxTree.Expression left = parseUnary();
         while (check(Tag.STAR) || check(Tag.SLASH)) {
             Token op = advance();
+            if (op.tag() == Tag.STAR && check(Tag.STAR)) throw unsupportedOperator("**");
             left = new SyntaxTree.BinaryOp(op.lexeme(), left, parseUnary(), op.line(), op.column());
         }
         return left;
@@ -607,8 +633,23 @@ public final class Parser {
         return expression;
     }
 
+    /** Opérateurs SARL hors du sous-ensemble (contrat §2) : ===, !==, **, +=, ++, --... */
+    private SyntaxError unsupportedOperator(String operator) {
+        return error(Diagnostics.Code.UNSUPPORTED_FEATURE, "opérateur " + operator + " non supporté");
+    }
+
     private SyntaxTree.Expression parsePrimary() {
         Token t = peek();
+        // constructions SARL valides, mais hors du sous-ensemble (contrat §2)
+        if (check(Tag.ID) && t.lexeme().equals("null")) {
+            SyntaxError err = error(Diagnostics.Code.UNSUPPORTED_FEATURE, "null n'est pas supporté");
+            advance(); // sinon la reprise s'arrête sur null (un ID) et signale deux fois la même erreur
+            throw err;
+        }
+        if (check(Tag.LBRACKET)) throw error(Diagnostics.Code.UNSUPPORTED_FEATURE, "lambda non supportée");
+        if (check(Tag.IF)) {
+            throw error(Diagnostics.Code.UNSUPPORTED_FEATURE, "if utilisé comme valeur non supporté");
+        }
         if (match(Tag.STRING)) return new SyntaxTree.StringLiteral(t.lexeme(), t.line(), t.column());
         if (match(Tag.NUMBER)) return new SyntaxTree.NumberLiteral(t.lexeme(), t.line(), t.column());
         if (check(Tag.TRUE) || check(Tag.FALSE)) return parseBooleanExpression();
@@ -662,6 +703,13 @@ public final class Parser {
         if (check(Tag.ASSIGN)) {
             return parseAssignRest(first); // Membre 1
         }
+        if (check(Tag.PLUS) || check(Tag.MINUS) || check(Tag.STAR) || check(Tag.SLASH)) {
+            Token op = peek();
+            Token next = tokens.get(pos + 1); // existe toujours : le dernier token est EOF
+            if (next.tag() == Tag.ASSIGN || next.tag() == op.tag()) { // x += 1, x++, x--
+                throw unsupportedOperator(op.lexeme() + next.lexeme());
+            }
+        }
         if (!(first instanceof SyntaxTree.Call) && !(first instanceof SyntaxTree.MemberCall)) {
             throw error(Diagnostics.Code.SYNTAX_ERROR, "une instruction est une affectation ou un appel");
         }
@@ -669,12 +717,18 @@ public final class Parser {
         return new SyntaxTree.ExprStatement(first, first.line(), first.column());
     }
 
+    /** Le token courant commence-t-il une instruction par un mot réservé ? (une valeur ne peut pas commencer ainsi) */
+    private boolean startsKeywordStatement() {
+        return check(Tag.INFO) || check(Tag.SPAWN) || check(Tag.KILLME) || check(Tag.VAR) || check(Tag.VAL)
+                || check(Tag.IF) || check(Tag.WHILE) || check(Tag.RETURN);
+    }
+
     /** return valeur   ou   return  (suivi de '}' ou ';'). */
     private SyntaxTree.Statement parseReturn() {
         Token keyword = advance(); // return
         SyntaxTree.Expression value = null;
-        if (!check(Tag.RBRACE) && !check(Tag.SEMICOLON)) {
-            value = parseExpression();
+        if (!check(Tag.SEMICOLON) && !check(Tag.RBRACE) && !startsKeywordStatement()) {
+            value = parseExpression(); // « return x » : x est toujours la valeur (docs/TABLE_LL1.md, §10)
         }
         match(Tag.SEMICOLON);
         return new SyntaxTree.ReturnStatement(value, keyword.line(), keyword.column());

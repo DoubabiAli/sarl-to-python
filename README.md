@@ -153,7 +153,7 @@ Exemples (`examples/`) : `Empty.sarl`, `TwoAgents.sarl`, `InitDestroy.sarl`, `In
 
 **Suite : niveaux 2 + 3** (`var`/`val`, `def`, `if`/`while`, expressions, collections, imports). Le contrat
 commun et les fiches sont dans `docs/membres/NIVEAU2_CONTRAT.md` et `NIVEAU2_MEMBRE_1.md` à `_4.md`.
-Avancement au 31/12 (branche `membre3-controle-collections`, 130 tests Java) : parties des Membres 2, 3 et 4 en place ; pour le Membre 1, la base (nœuds, types, symboles) est intégrée, et `var` / `val` / `def` sont encore une version provisoire. `examples/Counter.sarl` utilise les quatre parties. Tableau : `NIVEAU2_CONTRAT.md`, §10.
+Avancement au 31/12 (branche `membre3-controle-collections`, 131 tests Java) : parties des Membres 2, 3 et 4 en place ; pour le Membre 1, la base (nœuds, types, symboles) est intégrée, et `var` / `val` / `def` sont encore une version provisoire. `examples/Counter.sarl` utilise les quatre parties. Tableau : `NIVEAU2_CONTRAT.md`, §10.
 
 ### Décisions du groupe
 
@@ -174,7 +174,7 @@ Avancement au 31/12 (branche `membre3-controle-collections`, 130 tests Java) : p
 2. **La fiche de ton membre** (`docs/membres/README_MEMBRE_n.md`) : ce qui est fait et les questions pour l'oral.
 3. `docs/EXPLICATION.md` : le pipeline expliqué.
 4. `docs/GRAMMAIRE.md` : les règles du langage accepté.
-5. `docs/ARBRE.md`, `docs/PARSER.md`, `docs/GENERATEUR.md`, `docs/SEMANTIC.md` : chaque étape du code.
+5. `docs/NIVEAU2_LIMITES.md` : ce qui n'est pas supporté, avec l'erreur produite. Puis `docs/ARBRE.md`, `docs/PARSER.md`, `docs/GENERATEUR.md`, `docs/SEMANTIC.md` : chaque étape du code.
 6. `docs/LEXER.md` et `docs/TABLE_LL1.md` : le lexer et le parser avec la méthode classique de la compilation
    (regex, NFA, DFA, FIRST, FOLLOW, table LL(1)). Utile pour comprendre la théorie derrière le projet.
 7. `docs/GUIDE_MEMBRES.md` : la vue d'ensemble de qui a fait quoi.

@@ -139,6 +139,22 @@ class ExpressionTest {
         assertError(run("var x = 1 x"), Diagnostics.Code.SYNTAX_ERROR);
     }
 
+    /** Contrat §2 : du SARL valide mais hors du sous-ensemble donne UNSUPPORTED_FEATURE, pas SYNTAX_ERROR. */
+    @Test
+    void validSarlOutsideTheSubsetIsUnsupported() {
+        String[] bodies = {
+            "var x = 1 x += 1", "var x = 1 x++", "var x = 1 x--", "var b = 1 === 1", "var b = 1 !== 1",
+            "var x = 2 ** 3", "for (i : 0..3) { info(\"a\") }", "switch (1) { }", "var x = null",
+            "val a = if (true) { 1 } else { 2 }"
+        };
+        for (String body : bodies) {
+            assertError(run(body), Diagnostics.Code.UNSUPPORTED_FEATURE);
+            assertFalse(run(body).has(Diagnostics.Code.SYNTAX_ERROR), body + " : " + run(body).errors());
+        }
+        assertError(agent("def f<T>(a : T) { }"), Diagnostics.Code.UNSUPPORTED_FEATURE);
+        assertError(run("var f = [x|x]"), Diagnostics.Code.UNSUPPORTED_FEATURE);
+    }
+
     @Test
     void thisFieldMustExist() {
         assertError(run("var x = 1 this.x = 2"), Diagnostics.Code.UNKNOWN_SYMBOL); // x est local

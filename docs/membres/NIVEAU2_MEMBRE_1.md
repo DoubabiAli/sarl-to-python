@@ -44,7 +44,8 @@ Temps estimé : ta part de la PR 0 (0a) environ 1 h 30, puis 6 à 8 h pour ta pa
 `MEMBRE 1 (PROVISOIRE)` de `Parser`, `Semantic` et `PythonGenerator`). Le Membre 1 les reprend ou les
 remplace ; `VariableMethodTest` et `ExpressionTest` doivent rester verts.
 
-**À faire** : PR 0e (`GRAMMAIRE.md`, `TABLE_LL1.md` et le reste de `NIVEAU2_LIMITES.md` pour le niveau 2).
+**PR 0e** (`GRAMMAIRE.md`, `TABLE_LL1.md`, `NIVEAU2_LIMITES.md`) : rédigée avec l'aide d'une IA. Le Membre 1 doit la
+relire et savoir l'expliquer, surtout la case non LL(1) de `return` (`TABLE_LL1.md`, §10).
 
 Un champ ou une méthode dont le nom existe déjà dans la classe `Agent` du runtime (`id`, `state`,
 `runtime`...) reçoit un `_` à la fin, comme les mots réservés Python : sinon il écraserait l'état de l'agent.
