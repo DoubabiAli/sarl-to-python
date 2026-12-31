@@ -34,6 +34,24 @@ class A(Agent):
 
 Temps estimé : ta part de la PR 0 (0a) environ 1 h 30, puis 6 à 8 h pour ta partie (lecture comprise).
 
+## État (31/12/2026) : PR 0a du Membre 1 intégrée, mission encore PROVISOIRE
+
+**Intégré (code du Membre 1)** : `SyntaxTree` (nœuds du niveau 2), `SymbolTable`, `TypeInfo`, `Types`,
+`Diagnostics`. Ajouts pour le relier au projet : raccourcis en bas de `Types` (`INT`, `isList`, `of`...),
+`TypeRef.toString()`, deux constructeurs courts de `Symbol`.
+
+**Encore provisoire** : `var` / `val`, affectations, champs dans `__init__` et méthodes `def` (sections
+`MEMBRE 1 (PROVISOIRE)` de `Parser`, `Semantic` et `PythonGenerator`). Le Membre 1 les reprend ou les
+remplace ; `VariableMethodTest` et `ExpressionTest` doivent rester verts.
+
+**PR 0e** (`GRAMMAIRE.md`, `TABLE_LL1.md`, `NIVEAU2_LIMITES.md`) : rédigée avec l'aide d'une IA. Le Membre 1 doit la
+relire et savoir l'expliquer, surtout la case non LL(1) de `return` (`TABLE_LL1.md`, §10).
+
+Un champ ou une méthode dont le nom existe déjà dans la classe `Agent` du runtime (`id`, `state`,
+`runtime`...) reçoit un `_` à la fin, comme les mots réservés Python : sinon il écraserait l'état de l'agent.
+
+---
+
 **Lis d'abord `docs/membres/NIVEAU2_CONTRAT.md`** : il définit le sous-ensemble SARL, les nœuds, les noms
 des méthodes et les règles du Python généré. Cette fiche ne le répète pas.
 

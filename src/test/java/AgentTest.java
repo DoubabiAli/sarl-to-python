@@ -50,7 +50,7 @@ class AgentTest {
 
     @Test
     void unsupportedMemberIsReportedNotDropped() {
-        Transpiler.Result r = Transpiler.transpile("agent A {\n  var x = 1\n}");
+        Transpiler.Result r = Transpiler.transpile("agent A { on MonEvent { } }");
         assertFalse(r.success());
         assertTrue(r.has(Diagnostics.Code.UNSUPPORTED_FEATURE));
     }

@@ -41,9 +41,11 @@ public static final class InitializeNode extends Located {
 
 ## 3. Les nœuds
 
+### Niveau 1
+
 | Nœud | Contenu | Écrit par |
 |---|---|---|
-| `ProgramNode(agents)` | la liste des agents du fichier | Membre 1 |
+| `ProgramNode(imports, agents)` | la liste des imports et celle des agents du fichier | Membre 1 |
 | `AgentNode(name, members)` | le nom et les membres **dans l'ordre de déclaration** | Membre 1 |
 | `UsesNode(capabilities)` | la liste des noms après `uses` (`Lifecycle`, `Logging`) | Membre 2 |
 | `InitializeNode(body)` | la liste des instructions du handler | Membre 3 |
@@ -55,6 +57,32 @@ public static final class InitializeNode extends Located {
 | `NumberLiteral(text)` | le nombre sous forme de texte (`"20"`) | commun |
 | `BooleanLiteral(value)` | `true` ou `false` (garde de `on Destroy`, argument de `spawn` ou `info`) | Membre 4 |
 | `VariableRef(name)` | un nom (`x`) | commun |
+
+### Niveau 2
+
+| Nœud | Contenu | Utilisé par |
+|---|---|---|
+| `ImportDecl(qualifiedName)` | le texte `java.util.List` | Membre 4 |
+| `TypeRef(name, arguments)` | un type et ses génériques : `Map<String, Integer>` | tous |
+| `VarDecl(mutable, name, type, init)` | `var` (mutable) ou `val` ; `type` et `init` peuvent valoir `null`. Champ **ou** variable locale | Membre 1 |
+| `Param(name, type)` | un paramètre de méthode | Membre 1 |
+| `MethodDecl(name, params, returnType, body)` | une méthode `def` ; `returnType` peut valoir `null` | Membre 1 |
+| `Assign(target, value)` | `x = 1` ou `this.x = 1` | Membre 1 |
+| `FieldRef(name)` | `this.x` | Membre 2 |
+| `BinaryOp(op, left, right)` | `a + b`, `i < 3`... ; `op` est le texte SARL (`"&&"`) | Membre 2 |
+| `UnaryOp(op, operand)` | `!x`, `-x` | Membre 2 |
+| `Call(name, arguments)` | `f(1)` : méthode de l'agent | Membre 2 |
+| `MemberCall(receiver, name, arguments)` | `liste.add(1)` | Membre 2 (traduit par 3 et 4) |
+| `ExprStatement(expression)` | un appel utilisé comme instruction | Membre 2 |
+| `ReturnStatement(value)` | `value` vaut `null` pour un `return` vide | Membre 2 |
+| `IfStatement(condition, thenBody, elseBody)` | `elseBody` est vide sans `else` ; `else if` = un `IfStatement` seul dans `elseBody` | Membre 3 |
+| `WhileStatement(condition, body)` | | Membre 3 |
+| `ListLiteral(elements)`, `SetLiteral(elements)` | `#[1, 2]`, `#{1, 2}` | Membre 3 |
+| `NewObject(type, arguments)` | `new ArrayList<Integer>()` | Membres 3 et 4 |
+| `MapLiteral(entries)`, `MapEntry(key, value)` | `#{"a" -> 1}` | Membre 4 |
+
+Les parenthèses n'ont pas de nœud : `(1 + 2) * 3` est un `BinaryOp "*"` dont la partie gauche est un
+`BinaryOp "+"`. C'est la **forme** de l'arbre qui garde l'ordre du calcul.
 
 ## 4. Exemple : l'arbre de `examples/Integration.sarl`
 
@@ -76,6 +104,17 @@ ProgramNode
 
 Et `on Destroy [true] { killMe }` donne `DestroyNode (guard = BooleanLiteral true)` contenant un
 `KillMeStatement`.
+
+Au niveau 2, `while (i < 3) { i = i + 1 }` donne :
+
+```text
+WhileStatement
+├── condition : BinaryOp "<" (VariableRef "i", NumberLiteral "3")
+└── body
+    └── Assign
+        ├── target : VariableRef "i"
+        └── value : BinaryOp "+" (VariableRef "i", NumberLiteral "1")
+```
 
 Chaque feuille et chaque nœud garde sa ligne et sa colonne.
 

@@ -1,0 +1,16 @@
+// Membre 3 (niveau 2) : if / else / while, List et Set
+agent A {
+    on Initialize {
+        var liste = new ArrayList<Integer>()
+        var i = 0
+        while (i < 3) {
+            if (i == 1) {
+                liste.add(i)
+            } else {
+                info("autre")
+            }
+            i = i + 1
+        }
+        var s = #{1, 2}
+    }
+}

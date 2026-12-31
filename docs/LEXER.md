@@ -66,8 +66,7 @@ table :
 return new Token(KEYWORDS.getOrDefault(lexeme, Tag.ID), lexeme, line, column());
 ```
 
-Attention : `Map.of` accepte au maximum 10 paires, il y en a 9 aujourd'hui. Pour en ajouter plus,
-utiliser `Map.ofEntries`.
+La table est écrite avec `Map.ofEntries`, car `Map.of` accepte au maximum 10 paires.
 
 ## 01 | Exercice : l'identifiant, de la regex au DFA
 
@@ -178,19 +177,33 @@ token est le contenu **sans les guillemets**.
 
 ### 02.3 Ponctuation
 
-Deux états : on lit un caractère parmi `{ } ( ) [ ] , ;` et on accepte (`getSymbol()` : un `switch` classique, Java 11). `[` et `]` servent à la garde de `on Destroy [true]`.
+Deux états : on lit un caractère parmi `{ } ( ) [ ] , ; : . # + - * / = < > !` et on accepte (`getSymbol()` : un `switch` classique, Java 11). `[` et `]` servent à la garde de `on Destroy [true]`.
+
+### 02.4 Opérateurs de deux caractères
+
+`==`, `!=`, `<=`, `>=`, `&&`, `||` et `->` (`getOperator()`). Le début est commun avec un symbole d'un caractère, d'où
+l'état 1 :
+
+| DFA State | Init | Final | Transition |
+|---|---|---|---|
+| 0 | X | | `=` `!` `<` `>` `&` `\|` ou `-` : vers 1 |
+| 1 | | | le bon deuxième caractère : vers 2 ; sinon **échec**, `forward` revient au début du lexème |
+| 2 | | X | on accepte |
+
+En cas d'échec, `getSymbol()` essaie à son tour. C'est pour cela que `getOperator()` passe **avant** : sinon `<=` serait
+lu comme `<` puis `=`.
 
 ## 03 | Du DFA au code Java
 
 | Élément de la théorie | Dans `Lexer.java` |
 |---|---|
-| un transition diagram par token | `getIdentifier()`, `getNumber()`, `getString()`, `getSymbol()` |
+| un transition diagram par token | `getIdentifier()`, `getNumber()`, `getString()`, `getOperator()`, `getSymbol()` |
 | un état du diagramme | un `case` du `switch (state)` |
 | la transition table | les `if` à l'intérieur de chaque `case` |
 | début du lexème | `lexemeBegin` |
 | pointeur de lecture | `forward` (avance avec `nextChar()`) |
 | reculer d'un caractère | `retract()` |
-| essayer les diagrammes l'un après l'autre | dans `tokenize()` : `getIdentifier()`, sinon `getNumber()`, sinon `getString()`, sinon `getSymbol()` |
+| essayer les diagrammes l'un après l'autre | dans `tokenize()` : `getIdentifier()`, sinon `getNumber()`, sinon `getString()`, sinon `getOperator()`, sinon `getSymbol()` |
 | un diagramme échoue | `forward = lexemeBegin; return null;` (on remet le pointeur et on essaie le suivant) |
 | table des mots réservés | `KEYWORDS` |
 
@@ -207,7 +220,7 @@ Pour `getIdentifier()`, avec le DFA minimal de 01.3 : état 0 = A, état 1 = B (
 | 1 | `getIdentifier` : état 0, 1, 1, 1, 1, 1, 2 | `a g e n t` puis l'espace | `retract`, `agent` est dans `KEYWORDS` : `<agent>` |
 | 2 | espace ignoré | | |
 | 3 | `getIdentifier` : état 0, 1, 2 | `A` puis l'espace | `<ID,A>` (colonne 7) |
-| 4 | `getIdentifier`, `getNumber`, `getString` échouent ; `getSymbol` | `{` | `<{>` |
+| 4 | `getIdentifier`, `getNumber`, `getString`, `getOperator` échouent ; `getSymbol` | `{` | `<{>` |
 | 5 | `getSymbol` | `}` | `<}>` |
 | 6 | fin du texte | | `<EOF>` |
 
@@ -215,7 +228,7 @@ Pour `getIdentifier()`, avec le DFA minimal de 01.3 : état 0 = A, état 1 = B (
 
 Le Lexer ne s'arrête pas à la première erreur :
 
-- caractère inconnu (par exemple `#`) : `UNEXPECTED_CHARACTER` avec ligne et colonne, on **supprime** le
+- caractère inconnu (par exemple `@` ou `%`) : `UNEXPECTED_CHARACTER` avec ligne et colonne, on **supprime** le
   caractère et on continue ;
 - chaîne non terminée : `SYNTAX_ERROR`, on saute jusqu'à la fin de la ligne ;
 - commentaire `/* ...` jamais fermé : `SYNTAX_ERROR`.

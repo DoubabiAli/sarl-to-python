@@ -23,6 +23,23 @@ class A(Agent):
 Temps estimé : 6 à 8 h, lecture comprise. Ta partie est la plus **utilisée** par les autres : livre
 **vite** une première version de `parseExpression()` (nombres, noms, opérateurs), même sans tous les cas.
 
+## État (25/12/2026) : fait, à relire par le Membre 2
+
+La PR 0c (branche `pr0c-parser` : squelettes et aiguillages) est fusionnée. Les méthodes ont ensuite été
+complétées avec l'aide d'une IA ; le Membre 2 doit les relire et savoir les expliquer.
+
+| Fichier | Méthodes |
+|---|---|
+| `Parser.java` | `parseExpression` et ses niveaux, `parseUnary`, `parsePostfix`, `parsePrimary`, `parseCall`, `parseArguments`, `parseIdStatement`, `parseReturn` |
+| `Semantic.java` | `typeOf` (`computeType`, `typeOfBinary`, `typeOfUnary`, `typeOfMemberCall`), `checkCall`, `checkReturn`, `checkExprStatement`, `resolveField` |
+| `PythonGenerator.java` | `generateBinary`, `generateUnary`, `generateCall`, `generateReturn`, `generateMemberCall`, `generateExprStatement` |
+| Tests et exemple | `ExpressionTest.java`, `examples/Expressions.sarl` |
+
+Choix faits : `this.f(1)` est accepté comme `f(1)` ; `return` sans valeur est accepté dans un handler ; une
+variable locale qui porte le nom d'une méthode ne cache pas la méthode dans `f()`.
+
+---
+
 **Lis d'abord `docs/membres/NIVEAU2_CONTRAT.md`.**
 
 ---

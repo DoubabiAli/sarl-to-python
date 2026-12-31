@@ -19,20 +19,48 @@ Pour chaque non-terminal de la grammaire il y a une méthode. La méthode lit se
 appelle l'autre méthode.
 
 ```text
-parse()                     <programme>
-  parseAgent()              <agent>
-    parseMember()           <membre>
-      parseUses()           uses ...                (Membre 2)
-      parseInitialize()     on Initialize { ... }   (Membre 3)
-      parseDestroy()        on Destroy [garde] { ... }   (Membre 4)
-        parseBooleanExpression()   true | false   (la garde)
-        parseBlock()        { instructions }
-          parseStatement()  <instruction>
-            parseInfo()     info(...)
-            parseSpawn()    spawn(...)              (Membre 2)
-            parseKillMe()   killMe                  (Membre 4)
-              parseExpression()   chaine | nombre | id | true | false
+parse()                         <programme>
+  parseImport()                 import java.util.List                 (Membre 4)
+  parseAgent()                  <agent>
+    parseMember()               <membre>
+      parseUses()               uses ...                              (Membre 2)
+      parseInitialize()         on Initialize { ... }                 (Membre 3)
+      parseDestroy()            on Destroy [garde] { ... }            (Membre 4)
+      parseVarDecl()            champ var / val                       (Membre 1)
+      parseMethod()             def f(a : int) : int { ... }          (Membre 1)
+        parseType()             int, List<Integer>
+        parseBlock()            { instructions }
+          parseStatement()      <instruction>
+            parseInfo()         info(...)
+            parseSpawn()        spawn(...)                            (Membre 2)
+            parseKillMe()       killMe                                (Membre 4)
+            parseVarDecl()      variable locale                       (Membre 1)
+            parseIf()           if / else if / else                   (Membre 3)
+            parseWhile()        while                                 (Membre 3)
+            parseReturn()       return                                (Membre 2)
+            parseIdStatement()  x = 1, f(1), liste.add(1)             (Membre 2)
+              parseAssignRest() ce qui suit le =                      (Membre 1)
 ```
+
+Les expressions ont une méthode par niveau de priorité (Membre 2), de la plus faible à la plus forte :
+
+```text
+parseExpression()  ||
+  parseAnd()  &&
+    parseEquality()  ==  !=
+      parseComparison()  <  >  <=  >=
+        parseAdditive()  +  -
+          parseMultiplicative()  *  /
+            parseUnary()  !  -
+              parsePostfix()  .methode(...)
+                parsePrimary()  valeur, nom, appel, ( ... ), this.x
+                  parseCollectionLiteral()  #[...]  #{...}            (Membre 3)
+                    parseMapRest()          #{cle -> valeur}          (Membre 4)
+                  parseNew()                new ArrayList<T>()        (Membre 3)
+```
+
+Exemple avec `1 + 2 * 3` : `parseAdditive()` demande sa partie droite à `parseMultiplicative()`, qui lit `2 * 3` en
+entier. L'arbre est donc `1 + (2 * 3)` : les priorités viennent de l'ordre des appels.
 
 ## 3. Les outils de lecture (déjà écrits)
 
@@ -76,9 +104,10 @@ ensuite, ce qui permet de trouver **plusieurs erreurs** en un seul passage.
 
 | Zone | Tokens de synchronisation | Où dans le code |
 |---|---|---|
+| imports | `import`, `agent` | `parse()` |
 | fichier | `agent` (et fin de fichier) | `parse()` |
-| membres d'un agent | `uses`, `on`, `}` | `parseAgent()` |
-| instructions d'un bloc | `info`, `spawn`, `killMe`, `}` | `parseBlock()` |
+| membres d'un agent | `uses`, `on`, `var`, `val`, `def`, `}` | `parseAgent()` |
+| instructions d'un bloc | `info`, `spawn`, `killMe`, `var`, `val`, `if`, `while`, `return`, identifiant, `this`, `}` | `parseBlock()` |
 
 Ces ensembles sont `FIRST ∪ FOLLOW` de la règle (voir `TABLE_LL1.md`). `synchronize` saute un bloc
 `{ ... }` d'un seul coup, pour ne pas s'arrêter sur une accolade fermante qui ne nous concerne pas.
@@ -86,7 +115,9 @@ Ces ensembles sont `FIRST ∪ FOLLOW` de la règle (voir `TABLE_LL1.md`). `synch
 Le motif `int start = pos; ... if (pos == start) advance();` dans les boucles empêche une **boucle
 infinie** : si une erreur n'a consommé aucun token, on en saute un de force.
 
-## 6. Les méthodes des Membres 2, 3 et 4 (toutes écrites)
+## 6. Les méthodes, une par une
+
+### Niveau 1
 
 | Méthode | Token courant en entrant | Retourne | Erreurs |
 |---|---|---|---|
@@ -96,7 +127,21 @@ infinie** : si une erreur n'a consommé aucun token, on en saute un de force.
 | `parseDestroy(on)` | `Destroy` (idem) | un `DestroyNode` (avec la garde ou `null`) | garde vide ou `]` manquant : `SYNTAX_ERROR` ; garde autre que `true`/`false` : `UNSUPPORTED_FEATURE` ; `{` manquant : `MISSING_BRACE` |
 | `parseKillMe()` | `killMe` | un `KillMeStatement` | |
 
-La méthode `notImplemented(...)` reste disponible pour les squelettes du niveau 2.
+### Niveau 2
+
+| Méthode | Token courant en entrant | Retourne | Erreurs |
+|---|---|---|---|
+| `parseImport()` | `import` | un `ImportDecl` | nom manquant : `SYNTAX_ERROR` |
+| `parseVarDecl()` | `var` ou `val` | un `VarDecl` | nom manquant : `MISSING_IDENTIFIER` |
+| `parseMethod()` | `def` | un `MethodDecl` | paramètre sans type : `SYNTAX_ERROR` ; `def f<T>` : `UNSUPPORTED_FEATURE` |
+| `parseIf()`, `parseWhile()` | `if`, `while` | un `IfStatement`, un `WhileStatement` | pas d'accolade : `MISSING_BRACE` |
+| `parseReturn()` | `return` | un `ReturnStatement` | |
+| `parseIdStatement()` | un nom ou `this` | un `Assign` ou un `ExprStatement` | `x` ou `x + 1` tout seul : `SYNTAX_ERROR` ; `x += 1`, `x++` : `UNSUPPORTED_FEATURE` |
+| `parseExpression()` | début d'une valeur | une `Expression` | rien de lisible : `SYNTAX_ERROR` ; `null`, lambda, `===`, `**` : `UNSUPPORTED_FEATURE` |
+| `parseCollectionLiteral()` | `#` | `ListLiteral`, `SetLiteral` ou `MapLiteral` | littéral vide : `UNSUPPORTED_FEATURE` |
+| `parseNew()` | `new` | un `NewObject` | |
+
+La méthode `notImplemented(...)` reste disponible pour les squelettes de l'étape suivante.
 
 ## 7. Règles de conduite
 

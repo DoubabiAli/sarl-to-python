@@ -1,119 +1,107 @@
-# Grammaire Level 1
+# La grammaire acceptée (niveaux 1 et 2)
 
-Cette grammaire décrit le sous-ensemble SARL accepté par le projet. La notation
-utilise `ε` pour une règle vide.
+Cette page décrit le sous-ensemble SARL accepté par le projet, dans une écriture facile à lire. La version
+« exercice » (règles numérotées, FIRST, FOLLOW, table d'analyse) est dans `TABLE_LL1.md`.
 
-## Périmètre
+IA : page mise à jour avec l'aide de Claude, à relire par le groupe.
 
-Le niveau 1 est **entièrement implémenté** : `agent`, `uses`, `on Initialize { ... }`,
-`on Destroy [garde] { ... }`, et dans les corps `info(...)`, `spawn(typeof(X), ...)` et `killMe`.
+Notations : `ε` = rien ; `[ x ]` = facultatif ; `{ x }` = répété 0 fois ou plus ; `|` = ou. Les symboles du
+langage sont entre guillemets quand ils pourraient être confondus : `"["`, `"{"`.
 
-## Règles
+## 1. Le fichier et les agents
 
 ```text
-<programme>  -> <agent> <programme> | ε
-<agent>      -> agent identifiant { <membres> }
-<membres>    -> <membre> <membres> | ε
-<membre>     -> uses identifiant <identifiants>
-              | on <handler>
-<identifiants> -> , identifiant <identifiants> | ε
-<handler>    -> Initialize <bloc>
-              | Destroy <garde> <bloc>
-<garde>      -> [ <booleen> ] | ε
-<booleen>    -> true | false
-<bloc>       -> { <instructions> }
-<instructions> -> <instruction> <instructions> | ε
-<instruction> -> info ( <expression> )
-              | spawn ( typeof ( identifiant ) <arguments> )
-              | killMe
-<arguments>  -> , <expression> <arguments> | ε
-<expression> -> chaine | nombre | identifiant | true | false
+<programme>   -> { <import> } { <agent> }
+<import>      -> import identifiant { . identifiant } [ . * ]
+<agent>       -> agent identifiant "{" { <membre> } "}"
+<membre>      -> uses identifiant { , identifiant }
+               | on Initialize <bloc>
+               | on Destroy [ "[" <booleen> "]" ] <bloc>
+               | <declaration>                          (un champ de l'agent)
+               | <methode>
+<methode>     -> def identifiant "(" [ <parametre> { , <parametre> } ] ")" [ : <type> ] <bloc>
+<parametre>   -> identifiant : <type>
+<declaration> -> ( var | val ) identifiant [ : <type> ] [ = <expression> ]
+<type>        -> identifiant [ "<" <type> { , <type> } ">" ]
 ```
 
-Un `;` facultatif est accepté après `uses ...`, `info(...)`, `spawn(...)` et `killMe`.
+Les imports sont **avant** les agents. Une même règle `<declaration>` sert pour un champ et pour une variable
+locale : c'est l'endroit où elle apparaît qui fait la différence.
 
-## Factorisation
+## 2. Les instructions
 
-Les deux alternatives `on Initialize ...` et `on Destroy ...` commencent toutes
-les deux par `on`. Elles sont factorisées dans `<membre> -> on <handler>`.
-`Parser.parseMember()` lit `on`, puis regarde le token suivant pour choisir entre
-`parseInitialize` et `parseDestroy`.
+```text
+<bloc>        -> "{" { <instruction> } "}"
+<instruction> -> info ( <expression> )
+               | spawn ( typeof ( identifiant ) { , <expression> } )
+               | killMe
+               | <declaration>
+               | <cible> = <expression>
+               | <appel>
+               | <si>
+               | while ( <expression> ) <bloc>
+               | return [ <expression> ]
+<si>          -> if ( <expression> ) <bloc> [ else ( <si> | <bloc> ) ]
+<cible>       -> identifiant | this . identifiant
+```
 
-Cette factorisation évite à l'analyseur de devoir deviner une règle avec plusieurs
-tokens possibles.
+Les accolades sont **obligatoires** après `if`, `else` et `while`. Un `;` est accepté, mais facultatif, à la fin d'un
+import, d'un `uses`, d'une déclaration et de toute instruction sans bloc.
 
-## FIRST et FOLLOW
+## 3. Les expressions
 
-`$` représente la fin du fichier.
+Une règle par niveau de priorité, de la plus faible à la plus forte :
 
-| Non-terminal | FIRST | FOLLOW |
-|---|---|---|
-| `<programme>` | `agent`, `ε` | `$` |
-| `<agent>` | `agent` | `agent`, `$` |
-| `<membres>` | `uses`, `on`, `ε` | `}` |
-| `<membre>` | `uses`, `on` | `uses`, `on`, `}` |
-| `<identifiants>` | `,`, `ε` | `uses`, `on`, `}` |
-| `<handler>` | `Initialize`, `Destroy` | `uses`, `on`, `}` |
-| `<garde>` | `[`, `ε` | `{` |
-| `<booleen>` | `true`, `false` | `]`, `,`, `)` |
-| `<bloc>` | `{` | `uses`, `on`, `}` |
-| `<instructions>` | `info`, `spawn`, `killMe`, `ε` | `}` |
-| `<instruction>` | `info`, `spawn`, `killMe` | `info`, `spawn`, `killMe`, `}` |
-| `<arguments>` | `,`, `ε` | `)` |
-| `<expression>` | chaîne, nombre, identifiant, `true`, `false` | `,`, `)` |
+```text
+<expression>  -> <et> { || <et> }
+<et>          -> <egalite> { && <egalite> }
+<egalite>     -> <comparaison> { ( == | != ) <comparaison> }
+<comparaison> -> <somme> { ( < | > | <= | >= ) <somme> }
+<somme>       -> <produit> { ( + | - ) <produit> }
+<produit>     -> <unaire> { ( * | / ) <unaire> }
+<unaire>      -> ( ! | - ) <unaire> | <postfixe>
+<postfixe>    -> <primaire> { . identifiant ( <arguments> ) }
+<primaire>    -> chaine | nombre | <booleen>
+               | identifiant [ ( <arguments> ) ]         (nom, ou appel d'une méthode de l'agent)
+               | this . identifiant [ ( <arguments> ) ]
+               | ( <expression> )
+               | # "[" <expression> { , <expression> } "]"                                  (liste)
+               | # "{" <expression> { , <expression> } "}"                                  (ensemble)
+               | # "{" <expression> -> <expression> { , <expression> -> <expression> } "}"  (map)
+               | new <type> ( <arguments> )
+<arguments>   -> [ <expression> { , <expression> } ]
+<booleen>     -> true | false
+```
 
-## Grammaire LL(1)
+`<appel>` (instruction) est un `<postfixe>` qui se termine par un appel : `f(1)`, `this.f(1)`, `liste.add(2)`.
 
-Les alternatives commencent par des tokens différents. Pour les règles qui peuvent
-être vides, FIRST ne chevauche pas FOLLOW :
+## 4. Choisir une règle avec un seul token
 
-- `<programme>` : `{agent}` contre `{$}` ;
-- `<membres>` : `{uses, on}` contre `{}}` ;
-- `<identifiants>` : `{,}` contre `{uses, on, }}` ;
-- `<garde>` : `{[}` contre `{{}` ;
-- `<instructions>` : `{info, spawn, killMe}` contre `{}}` ;
-- `<arguments>` : `{,}` contre `{)}`.
+- **Factorisation à gauche.** `on Initialize` et `on Destroy` commencent par `on` : `parseMember()` lit `on`, puis
+  regarde le token suivant. `x = 1`, `f(1)` et `l.add(1)` commencent par un nom : `parseIdStatement()` lit la partie
+  commune, puis `=` décide. `#{1}` et `#{"a" -> 1}` : `parseCollectionLiteral()` lit la première expression, puis
+  `->` décide.
+- **Récursivité à gauche.** Les répétitions `{ + <produit> }` remplacent une règle récursive à gauche, qui
+  ferait boucler la descente récursive.
+- **La seule exception LL(1)** est `return` suivi d'un nom : `return x` est toujours lu comme « renvoie `x` ». Voir
+  `TABLE_LL1.md`, §10.
 
-Le parser peut donc choisir une règle en regardant un seul token.
+## 5. Mode panique
 
-## Mode panique
-
-Après une erreur, le parser saute les tokens jusqu'à un ensemble de synchronisation :
+Après une erreur, le Parser saute les tokens jusqu'à un ensemble de synchronisation (`FIRST ∪ FOLLOW`) :
 
 | Zone | Tokens de synchronisation |
 |---|---|
-| Après une erreur de fichier ou d'agent | `agent`, fin de fichier |
-| Après une erreur de membre | `uses`, `on`, `}` |
-| Après une erreur d'instruction | `info`, `spawn`, `killMe`, `}` |
+| import | `import`, `agent`, fin de fichier |
+| agent | `agent`, fin de fichier |
+| membre d'un agent | `uses`, `on`, `var`, `val`, `def`, `}` |
+| instruction | `info`, `spawn`, `killMe`, `var`, `val`, `if`, `while`, `return`, identifiant, `this`, `}` |
 
-## Tokens réservés
+## 6. Mots réservés par le Lexer
 
-Dans ce projet, les mots suivants sont réservés par le lexer :
+- niveau 1 : `agent`, `uses`, `on`, `Initialize`, `Destroy`, `info`, `spawn`, `typeof`, `killMe`, `true`, `false` ;
+- niveau 2 : `var`, `val`, `def`, `if`, `else`, `while`, `return`, `new`, `import`, `this`.
 
-- `agent`
-- `uses`
-- `on`
-- `Initialize`
-- `Destroy`
-- `info`
-- `spawn`
-- `typeof`
-- `killMe`
-- `true`
-- `false`
+Les noms de types (`int`, `String`, `List`...) sont de simples identifiants.
 
-## Limitations Level 1 (et erreur produite)
-
-| Cas | Erreur |
-|---|---|
-| garde sur `on Initialize` (`on Initialize [x] { }`) | `UNSUPPORTED_FEATURE` |
-| garde de `on Destroy` autre que `true` / `false` (`[x]`, `[a > 1]`) | `UNSUPPORTED_FEATURE` |
-| garde vide `[]` ou `]` manquant | `SYNTAX_ERROR` |
-| deux `on Initialize` ou deux `on Destroy` dans le même agent | `DUPLICATE_HANDLER` |
-| `uses` avec une capacité autre que `Lifecycle` ou `Logging` | `UNSUPPORTED_FEATURE` |
-| `spawn` sans `typeof` (`spawn(X)`, `spawn(3, typeof(X))`), `spawn(` mal fermé, `typeof` sans nom | `MALFORMED_SPAWN` |
-| `spawn(typeof(X))` avec `X` qui n'est déclaré nulle part | `UNKNOWN_AGENT_TYPE` |
-| autres handlers (`on MonEvent`), autres membres, expressions arithmétiques, variables, méthodes | `UNSUPPORTED_FEATURE` (niveau 2) |
-
-Simplification assumée : comme dans les exemples du groupe, `info`, `spawn` et `killMe` ne demandent
-pas d'écrire `uses Logging` / `uses Lifecycle` (en vrai SARL, il le faudrait).
+Ce qui n'est pas supporté, avec l'erreur produite, est dans `NIVEAU2_LIMITES.md`.
