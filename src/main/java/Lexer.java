@@ -27,7 +27,15 @@ public final class Lexer {
             Map.entry("return", Tag.RETURN),
             Map.entry("new", Tag.NEW),
             Map.entry("import", Tag.IMPORT),
-            Map.entry("this", Tag.THIS)
+            Map.entry("this", Tag.THIS),
+            // niveau 4
+            Map.entry("event", Tag.EVENT),
+            Map.entry("emit", Tag.EMIT),
+            Map.entry("occurrence", Tag.OCCURRENCE),
+            Map.entry("capacity", Tag.CAPACITY),
+            Map.entry("skill", Tag.SKILL),
+            Map.entry("implements", Tag.IMPLEMENTS),
+            Map.entry("setSkill", Tag.SETSKILL)
 
     );
 

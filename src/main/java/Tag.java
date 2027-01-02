@@ -28,6 +28,15 @@ public enum Tag {
     IMPORT,
     THIS,
 
+    // Niveau 4 : événements, capacités et skills
+    EVENT,
+    EMIT,
+    OCCURRENCE,
+    CAPACITY,
+    SKILL,
+    IMPLEMENTS,
+    SETSKILL,
+
     // Single-character symbols
     COLON,
     DOT,
