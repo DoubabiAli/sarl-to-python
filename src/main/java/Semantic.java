@@ -1,5 +1,7 @@
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Analyse sémantique.
@@ -40,13 +42,21 @@ public final class Semantic {
 
         // Passe 1 (MEMBRE 1) : déclarer tous les agents
         for (SyntaxTree.AgentNode agent : program.agents()) {
-            if (global.get(agent.name()) != null) {
-                diag.report(Diagnostics.Code.DUPLICATE_DECLARATION, agent.line(), agent.column(),
-                        "l'agent " + agent.name() + " est déclaré plusieurs fois");
-            } else {
-                global.declare(agent.name(),
-                        new SymbolTable.Symbol(agent.name(), "agent", agent.line(), agent.column()));
-            }
+            declareGlobal(agent.name(), "agent", agent);
+        }
+
+        // Niveau 4 : tout déclarer avant de vérifier les corps, pour accepter une déclaration écrite plus bas
+        for (SyntaxTree.EventDecl event : program.events()) {
+            declareEvent(event);                                                     // Membre 1
+        }
+        for (SyntaxTree.CapacityDecl capacity : program.capacities()) {
+            declareCapacity(capacity);                                               // Membre 4
+        }
+        for (SyntaxTree.SkillDecl skill : program.skills()) {
+            declareSkill(skill);                                                     // Membre 4
+        }
+        for (SyntaxTree.SkillDecl skill : program.skills()) {
+            checkSkill(skill);                                                       // Membre 4
         }
 
         // Passe 2 : vérifier le contenu de chaque agent
@@ -69,6 +79,12 @@ public final class Semantic {
 
         // Passe A (MEMBRE 1) : déclarer champs et méthodes de l'agent dans sa portée
         declareMembers(agent, agentScope);
+        checkEventHandlers(agent);    // MEMBRE 3, niveau 4 : au plus UN handler par événement
+        for (SyntaxTree.Node member : agent.members()) {
+            if (member instanceof SyntaxTree.UsesNode) {
+                checkUses((SyntaxTree.UsesNode) member);                             // Membre 4, niveau 4
+            }
+        }
 
         // Passe B : vérifier chaque corps (méthodes et handlers). checkStatement vérifie aussi les spawn
         // (MEMBRE 2 : checkSpawn), y compris ceux qui sont dans un if ou un while.
@@ -83,6 +99,8 @@ public final class Semantic {
                 checkBlock(destroy.body(), agentScope);
             } else if (member instanceof SyntaxTree.MethodDecl) {
                 checkMethod((SyntaxTree.MethodDecl) member, agentScope);                // Membre 1
+            } else if (member instanceof SyntaxTree.EventHandler) {
+                checkEventHandler((SyntaxTree.EventHandler) member, agentScope);        // Membre 3, niveau 4
             }
         }
     }
@@ -106,6 +124,10 @@ public final class Semantic {
             checkSpawn(statement, global);                                          // Membre 2
         } else if (statement instanceof SyntaxTree.KillMeStatement) {
             // rien à vérifier                                                       // Membre 4
+        } else if (statement instanceof SyntaxTree.EmitStatement) {
+            checkEmit((SyntaxTree.EmitStatement) statement, scope);                 // Membre 2, niveau 4
+        } else if (statement instanceof SyntaxTree.SetSkillStatement) {
+            checkSetSkill((SyntaxTree.SetSkillStatement) statement);                // Membre 4, niveau 4
         } else if (statement instanceof SyntaxTree.VarDecl) {
             checkVarDecl((SyntaxTree.VarDecl) statement, scope);                    // Membre 1
         } else if (statement instanceof SyntaxTree.Assign) {
@@ -411,6 +433,9 @@ public final class Semantic {
         if (e instanceof SyntaxTree.FieldRef) {
             SymbolTable.Symbol field = resolveField((SyntaxTree.FieldRef) e);
             return field == null ? null : field.type();
+        }
+        if (e instanceof SyntaxTree.OccurrenceField) {
+            return typeOfOccurrenceField((SyntaxTree.OccurrenceField) e);            // Membre 2, niveau 4
         }
         if (e instanceof SyntaxTree.Call) return checkCall((SyntaxTree.Call) e, scope);
         if (e instanceof SyntaxTree.BinaryOp) return typeOfBinary((SyntaxTree.BinaryOp) e, scope);
@@ -764,6 +789,87 @@ public final class Semantic {
                     "Unsupported import: " + name
             );
         }
+    }
+
+    // =====================================================================================
+    //  NIVEAU 4 : données partagées et squelette (contrat du niveau 4, §5)
+    // =====================================================================================
+
+    /** Événements déclarés, par nom : rempli par declareEvent (Membre 1), lu par les Membres 2 et 3. */
+    private final Map<String, SyntaxTree.EventDecl> events = new HashMap<>();
+    /** La portée des champs de chaque événement : remplie par le Membre 1, lue par le Membre 2. */
+    private final Map<String, SymbolTable> eventFields = new HashMap<>();
+    /** L'événement du handler en cours, null ailleurs : mis par le Membre 3, lu par le Membre 2. */
+    private SyntaxTree.EventDecl currentEvent;
+    /** Capacités et skills déclarés, par nom (Membre 4). */
+    private final Map<String, SyntaxTree.CapacityDecl> capacities = new HashMap<>();
+    private final Map<String, SyntaxTree.SkillDecl> skills = new HashMap<>();
+
+    /** Déclare un agent, un événement, une capacité ou un skill ; false si le nom est déjà pris. */
+    private boolean declareGlobal(String name, String kind, SyntaxTree.Node node) {
+        if (global.getLocal(name) != null) {
+            diag.report(Diagnostics.Code.DUPLICATE_DECLARATION, node.line(), node.column(),
+                    "le nom " + name + " est déclaré plusieurs fois");
+            return false;
+        }
+        if (name.equals("Agent") || name.equals("Event") || name.equals("Skill")) {
+            diag.report(Diagnostics.Code.DUPLICATE_DECLARATION, node.line(), node.column(),
+                    "le nom " + name + " est déjà pris par le runtime");
+            return false;
+        }
+        global.declare(name, new SymbolTable.Symbol(name, kind, node.line(), node.column()));
+        return true;
+    }
+
+    /** Déclare l'événement et ses champs ; remplit events et eventFields. */
+    private void declareEvent(SyntaxTree.EventDecl event) {
+        // TODO Membre 1
+    }
+
+    /** emit(new Ping(1)) : l'événement existe, bons arguments. */
+    private void checkEmit(SyntaxTree.EmitStatement statement, SymbolTable scope) {
+        // TODO Membre 2
+    }
+
+    /** occurrence.value : le type du champ de currentEvent. */
+    private SyntaxTree.TypeRef typeOfOccurrenceField(SyntaxTree.OccurrenceField node) {
+        // TODO Membre 2
+        return null;
+    }
+
+    /** Au plus un handler par événement et par agent. */
+    private void checkEventHandlers(SyntaxTree.AgentNode agent) {
+        // TODO Membre 3
+    }
+
+    /** on Ping [garde] { ... } : l'événement existe, la garde est un boolean, le corps est correct. */
+    private void checkEventHandler(SyntaxTree.EventHandler handler, SymbolTable agentScope) {
+        // TODO Membre 3
+    }
+
+    /** Déclare la capacité ; remplit capacities. */
+    private void declareCapacity(SyntaxTree.CapacityDecl capacity) {
+        // TODO Membre 4
+    }
+
+    /** Déclare le skill ; remplit skills. */
+    private void declareSkill(SyntaxTree.SkillDecl skill) {
+        // TODO Membre 4
+    }
+
+    /** Le skill écrit toutes les fonctions de sa capacité ; chaque corps est correct. */
+    private void checkSkill(SyntaxTree.SkillDecl skill) {
+        // TODO Membre 4
+    }
+
+    /** uses Calc : la capacité est intégrée ou déclarée. */
+    private void checkUses(SyntaxTree.UsesNode node) {
+        // TODO Membre 4
+    }
+
+    /** setSkill(new BasicCalc()) : le skill existe. */
+    private void checkSetSkill(SyntaxTree.SetSkillStatement statement) {
+        // TODO Membre 4
     }
 
     // =====================================================================================

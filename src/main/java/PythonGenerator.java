@@ -29,9 +29,24 @@ public final class PythonGenerator {
 
     public String generate(SyntaxTree.ProgramNode program) {
         line("# Genere par le transpileur SARL -> Python. Ne pas modifier a la main.");
-        line("from sarl_runtime import Agent");
+        // la ligne import ne change pas si le programme n'utilise ni événement ni skill
+        String imported = "Agent";
+        if (!program.events().isEmpty()) imported += ", Event";
+        if (!program.skills().isEmpty()) imported += ", Skill";
+        line("from sarl_runtime import " + imported);
         line("");
         line("");
+        // niveau 4 : événements, puis skills, puis agents (une capacité ne produit aucune ligne)
+        for (SyntaxTree.EventDecl event : program.events()) {
+            generateEvent(event);                                                    // Membre 1
+            line("");
+            line("");
+        }
+        for (SyntaxTree.SkillDecl skill : program.skills()) {
+            generateSkill(skill);                                                    // Membre 4
+            line("");
+            line("");
+        }
         for (SyntaxTree.AgentNode agent : program.agents()) {
             generateAgent(agent);
             line("");
@@ -74,6 +89,8 @@ public final class PythonGenerator {
             // champ : déjà écrit dans __init__ par generateConstructor (Membre 1)
         } else if (member instanceof SyntaxTree.MethodDecl) {
             generateMethod((SyntaxTree.MethodDecl) member);                          // Membre 1
+        } else if (member instanceof SyntaxTree.EventHandler) {
+            generateEventHandler((SyntaxTree.EventHandler) member);                  // Membre 3, niveau 4
         } else {
             diag.report(Diagnostics.Code.UNSUPPORTED_FEATURE, member.line(), member.column(),
                     "pas de génération Python pour " + member.getClass().getSimpleName());
@@ -196,6 +213,10 @@ public final class PythonGenerator {
             generateSpawn((SyntaxTree.SpawnStatement) statement);
         } else if (statement instanceof SyntaxTree.KillMeStatement) {
             generateKillMe((SyntaxTree.KillMeStatement) statement);
+        } else if (statement instanceof SyntaxTree.EmitStatement) {
+            generateEmit((SyntaxTree.EmitStatement) statement);                      // Membre 2, niveau 4
+        } else if (statement instanceof SyntaxTree.SetSkillStatement) {
+            generateSetSkill((SyntaxTree.SetSkillStatement) statement);              // Membre 4, niveau 4
         // PR 0d (niveau 2) : aiguillage vers la méthode de chaque membre (contrat §6)
         } else if (statement instanceof SyntaxTree.VarDecl) {
             generateVarDecl((SyntaxTree.VarDecl) statement);                         // Membre 1
@@ -231,6 +252,9 @@ public final class PythonGenerator {
         // PR 0d (niveau 2) : aiguillage vers la méthode de chaque membre (contrat §6)
         if (expression instanceof SyntaxTree.FieldRef) {
             return "self." + memberName(((SyntaxTree.FieldRef) expression).name());      // Membre 2
+        }
+        if (expression instanceof SyntaxTree.OccurrenceField) {
+            return generateOccurrenceField((SyntaxTree.OccurrenceField) expression);     // Membre 2, niveau 4
         }
         if (expression instanceof SyntaxTree.Call) return generateCall((SyntaxTree.Call) expression);
         if (expression instanceof SyntaxTree.BinaryOp) return generateBinary((SyntaxTree.BinaryOp) expression);
@@ -566,6 +590,47 @@ public final class PythonGenerator {
 
     private String generateNewMap(SyntaxTree.NewObject node) {
         return "{}";
+    }
+
+    // =====================================================================================
+    //  NIVEAU 4 : squelette (contrat du niveau 4, §5 et §6)
+    // =====================================================================================
+
+    /** class Ping(Event): avec un paramètre par champ sans valeur. */
+    private void generateEvent(SyntaxTree.EventDecl event) {
+        // TODO Membre 1
+    }
+
+    /** self.runtime.emit(Ping(1)) */
+    private void generateEmit(SyntaxTree.EmitStatement statement) {
+        // TODO Membre 2
+    }
+
+    /** occurrence.value */
+    private String generateOccurrenceField(SyntaxTree.OccurrenceField node) {
+        // TODO Membre 2
+        return "None";
+    }
+
+    /** def on_Ping(self, occurrence): avec le corps sous un if s'il y a une garde. */
+    private void generateEventHandler(SyntaxTree.EventHandler handler) {
+        // TODO Membre 3
+    }
+
+    /** class BasicCalc(Skill): avec capacity = "Calc" puis les fonctions. */
+    private void generateSkill(SyntaxTree.SkillDecl skill) {
+        // TODO Membre 4
+    }
+
+    /** self.set_skill(BasicCalc()) */
+    private void generateSetSkill(SyntaxTree.SetSkillStatement statement) {
+        // TODO Membre 4
+    }
+
+    /** self.get_skill("Calc").add(1, 2) : à appeler depuis generateCall. */
+    private String generateCapacityCall(SyntaxTree.Call call) {
+        // TODO Membre 4
+        return "None";
     }
 
     private static String pythonString(String value) {

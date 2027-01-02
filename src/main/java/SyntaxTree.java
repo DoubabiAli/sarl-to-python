@@ -60,12 +60,25 @@ public final class SyntaxTree {
     }
     public static final class ProgramNode extends Located {
         private final List<ImportDecl> imports;
+        private final List<EventDecl> events;
+        private final List<CapacityDecl> capacities;
+        private final List<SkillDecl> skills;
         private final List<AgentNode> agents;
 
-        public ProgramNode(List<ImportDecl> imports, List<AgentNode> agents, int line, int column) {
+        public ProgramNode(List<ImportDecl> imports, List<EventDecl> events, List<CapacityDecl> capacities,
+                           List<SkillDecl> skills, List<AgentNode> agents, int line, int column) {
             super(line, column);
             this.imports = Collections.unmodifiableList(imports);
+            this.events = Collections.unmodifiableList(events);
+            this.capacities = Collections.unmodifiableList(capacities);
+            this.skills = Collections.unmodifiableList(skills);
             this.agents = Collections.unmodifiableList(agents);
+        }
+
+        /** Programme sans événement, capacité ni skill (niveaux 1 à 3). */
+        public ProgramNode(List<ImportDecl> imports, List<AgentNode> agents, int line, int column) {
+            this(imports, Collections.emptyList(), Collections.emptyList(), Collections.emptyList(),
+                    agents, line, column);
         }
 
         public ProgramNode(List<AgentNode> agents, int line, int column) {
@@ -73,6 +86,18 @@ public final class SyntaxTree {
         }
         public List<ImportDecl> imports() {
             return imports;
+        }
+
+        public List<EventDecl> events() {
+            return events;
+        }
+
+        public List<CapacityDecl> capacities() {
+            return capacities;
+        }
+
+        public List<SkillDecl> skills() {
+            return skills;
         }
 
         public List<AgentNode> agents() {
@@ -647,6 +672,144 @@ public final class SyntaxTree {
 
         public String name() {
             return name;
+        }
+    }
+
+    // =========================================================================
+    // Niveau 4 : événements, capacités et skills (contrat du niveau 4, §4)
+    // =========================================================================
+
+    /** event Ping { val value : int } (Membre 1). */
+    public static final class EventDecl extends Located {
+        private final String name;
+        private final List<VarDecl> fields;
+
+        public EventDecl(String name, List<VarDecl> fields, int line, int column) {
+            super(line, column);
+            this.name = name;
+            this.fields = Collections.unmodifiableList(fields);
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public List<VarDecl> fields() {
+            return fields;
+        }
+    }
+
+    /** emit(new Ping(1)) (Membre 2). */
+    public static final class EmitStatement extends Located implements Statement {
+        private final NewObject event;
+
+        public EmitStatement(NewObject event, int line, int column) {
+            super(line, column);
+            this.event = event;
+        }
+
+        public NewObject event() {
+            return event;
+        }
+    }
+
+    /** occurrence.nom : un champ de l'événement reçu (Membre 2). */
+    public static final class OccurrenceField extends Located implements Expression {
+        private final String name;
+
+        public OccurrenceField(String name, int line, int column) {
+            super(line, column);
+            this.name = name;
+        }
+
+        public String name() {
+            return name;
+        }
+    }
+
+    /** on Ping [garde] { ... } ; guard vaut null s'il n'y a pas de garde (Membre 3). */
+    public static final class EventHandler extends Located {
+        private final String eventName;
+        private final Expression guard;
+        private final List<Statement> body;
+
+        public EventHandler(String eventName, Expression guard, List<Statement> body, int line, int column) {
+            super(line, column);
+            this.eventName = eventName;
+            this.guard = guard;
+            this.body = Collections.unmodifiableList(body);
+        }
+
+        public String eventName() {
+            return eventName;
+        }
+
+        public Expression guard() {
+            return guard;
+        }
+
+        public List<Statement> body() {
+            return body;
+        }
+    }
+
+    /** capacity Calc { def ... } ; chaque fonction a un corps vide (Membre 4). */
+    public static final class CapacityDecl extends Located {
+        private final String name;
+        private final List<MethodDecl> functions;
+
+        public CapacityDecl(String name, List<MethodDecl> functions, int line, int column) {
+            super(line, column);
+            this.name = name;
+            this.functions = Collections.unmodifiableList(functions);
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public List<MethodDecl> functions() {
+            return functions;
+        }
+    }
+
+    /** skill BasicCalc implements Calc { def ... { ... } } (Membre 4). */
+    public static final class SkillDecl extends Located {
+        private final String name;
+        private final String capacityName;
+        private final List<MethodDecl> methods;
+
+        public SkillDecl(String name, String capacityName, List<MethodDecl> methods, int line, int column) {
+            super(line, column);
+            this.name = name;
+            this.capacityName = capacityName;
+            this.methods = Collections.unmodifiableList(methods);
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public String capacityName() {
+            return capacityName;
+        }
+
+        public List<MethodDecl> methods() {
+            return methods;
+        }
+    }
+
+    /** setSkill(new BasicCalc()) (Membre 4). */
+    public static final class SetSkillStatement extends Located implements Statement {
+        private final NewObject skill;
+
+        public SetSkillStatement(NewObject skill, int line, int column) {
+            super(line, column);
+            this.skill = skill;
+        }
+
+        public NewObject skill() {
+            return skill;
         }
     }
 }

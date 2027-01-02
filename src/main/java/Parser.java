@@ -50,18 +50,32 @@ public final class Parser {
             try {
                 imports.add(parseImport());
             } catch (SyntaxError e) {
-                synchronize(Tag.IMPORT, Tag.AGENT);
+                synchronize(Tag.IMPORT, Tag.AGENT, Tag.EVENT, Tag.CAPACITY, Tag.SKILL);
             }
         }
 
-        // ----- Parse agents (Level 1)
+        // ----- Agents (niveau 1), événements, capacités et skills (niveau 4)
+
+        List<SyntaxTree.EventDecl> events = new ArrayList<>();
+        List<SyntaxTree.CapacityDecl> capacities = new ArrayList<>();
+        List<SyntaxTree.SkillDecl> skills = new ArrayList<>();
 
         while (!check(Tag.EOF)) {
-            if (check(Tag.AGENT)) {
+            if (check(Tag.AGENT) || check(Tag.EVENT) || check(Tag.CAPACITY) || check(Tag.SKILL)) {
+                int start = pos;
                 try {
-                    agents.add(parseAgent());
+                    if (check(Tag.EVENT)) {
+                        events.add(parseEvent());             // Membre 1
+                    } else if (check(Tag.CAPACITY)) {
+                        capacities.add(parseCapacity());      // Membre 4
+                    } else if (check(Tag.SKILL)) {
+                        skills.add(parseSkill());             // Membre 4
+                    } else {
+                        agents.add(parseAgent());
+                    }
                 } catch (SyntaxError e) {
-                    synchronize(Tag.AGENT);
+                    if (pos == start) advance(); // garantit qu'on avance (pas de boucle infinie)
+                    synchronize(Tag.AGENT, Tag.EVENT, Tag.CAPACITY, Tag.SKILL);
                 }
             } else {
                 Token t = advance();
@@ -70,17 +84,20 @@ public final class Parser {
                         Diagnostics.Code.UNSUPPORTED_FEATURE,
                         t.line(),
                         t.column(),
-                        "seules les déclarations 'agent' sont supportées "
+                        "seules les déclarations agent, event, capacity et skill sont supportées "
                                 + "après les imports (trouvé "
                                 + describe(t) + ")"
                 );
 
-                synchronize(Tag.AGENT);
+                synchronize(Tag.AGENT, Tag.EVENT, Tag.CAPACITY, Tag.SKILL);
             }
         }
 
         return new SyntaxTree.ProgramNode(
                 imports,
+                events,
+                capacities,
+                skills,
                 agents,
                 first.line(),
                 first.column()
@@ -131,8 +148,10 @@ public final class Parser {
             if (check(Tag.DESTROY)) {
                 return parseDestroy(on);
             }
-            throw error(Diagnostics.Code.UNSUPPORTED_FEATURE,
-                    "seuls les handlers 'on Initialize' et 'on Destroy' sont supportés");
+            if (check(Tag.ID)) {
+                return parseEventHandler(on); // niveau 4 : on Ping (Membre 3)
+            }
+            throw error(Diagnostics.Code.SYNTAX_ERROR, "nom d'événement attendu après 'on'");
         }
         // PR 0 (niveau 2) : champs et méthodes d'agent (Membre 1)
         if (check(Tag.VAR) || check(Tag.VAL)) {
@@ -402,8 +421,8 @@ public final class Parser {
             } catch (SyntaxError e) {
                 if (pos == start) advance();
                 // FIRST(statement) ∪ FOLLOW(statements), mis à jour pour le niveau 2 (contrat §6)
-                synchronize(Tag.INFO, Tag.SPAWN, Tag.KILLME, Tag.VAR, Tag.VAL, Tag.IF, Tag.WHILE,
-                        Tag.RETURN, Tag.ID, Tag.THIS, Tag.RBRACE);
+                synchronize(Tag.INFO, Tag.SPAWN, Tag.KILLME, Tag.EMIT, Tag.SETSKILL, Tag.VAR, Tag.VAL,
+                        Tag.IF, Tag.WHILE, Tag.RETURN, Tag.ID, Tag.THIS, Tag.RBRACE);
             }
         }
         if (!match(Tag.RBRACE)) {
@@ -418,6 +437,8 @@ public final class Parser {
         if (check(Tag.INFO)) return parseInfo();
         if (check(Tag.SPAWN)) return parseSpawn();
         if (check(Tag.KILLME)) return parseKillMe();
+        if (check(Tag.EMIT)) return parseEmit();                         // Membre 2, niveau 4
+        if (check(Tag.SETSKILL)) return parseSetSkill();                 // Membre 4, niveau 4
         // PR 0 (niveau 2) : aiguillage écrit une fois pour toutes (contrat §6)
         if (check(Tag.VAR) || check(Tag.VAL)) return parseVarDecl();     // Membre 1
         if (check(Tag.IF)) return parseIf();                             // Membre 3
@@ -665,6 +686,7 @@ public final class Parser {
         // PR 0 (niveau 2) : aiguillages vers les collections (Membre 3)
         if (check(Tag.HASH)) return parseCollectionLiteral();
         if (check(Tag.NEW)) return parseNew();
+        if (check(Tag.OCCURRENCE)) return parseOccurrence(); // Membre 2, niveau 4
         if (match(Tag.THIS)) {
             if (!match(Tag.DOT)) {
                 throw error(Diagnostics.Code.UNSUPPORTED_FEATURE, "this s'utilise seulement avec this.nom");
@@ -720,7 +742,8 @@ public final class Parser {
     /** Le token courant commence-t-il une instruction par un mot réservé ? (une valeur ne peut pas commencer ainsi) */
     private boolean startsKeywordStatement() {
         return check(Tag.INFO) || check(Tag.SPAWN) || check(Tag.KILLME) || check(Tag.VAR) || check(Tag.VAL)
-                || check(Tag.IF) || check(Tag.WHILE) || check(Tag.RETURN);
+                || check(Tag.IF) || check(Tag.WHILE) || check(Tag.RETURN)
+                || check(Tag.EMIT) || check(Tag.SETSKILL);
     }
 
     /** return valeur   ou   return  (suivi de '}' ou ';'). */
@@ -892,6 +915,45 @@ public final class Parser {
         );
     }
 
+
+    // =====================================================================================
+    //  NIVEAU 4 : squelette. Chaque membre remplit ses méthodes (contrat du niveau 4, §5)
+    // =====================================================================================
+
+    /** Le token courant est EVENT. event Ping { val value : int } */
+    private SyntaxTree.EventDecl parseEvent() {
+        throw notImplemented("Membre 1", "event");
+    }
+
+    /** Le token courant est EMIT. emit(new Ping(1)) */
+    private SyntaxTree.Statement parseEmit() {
+        throw notImplemented("Membre 2", "emit");
+    }
+
+    /** Le token courant est OCCURRENCE. occurrence.value */
+    private SyntaxTree.Expression parseOccurrence() {
+        throw notImplemented("Membre 2", "occurrence");
+    }
+
+    /** « on » est consommé ; le token courant est le nom de l'événement. on Ping [garde] { ... } */
+    private SyntaxTree.Node parseEventHandler(Token on) {
+        throw notImplemented("Membre 3", "on Evenement");
+    }
+
+    /** Le token courant est CAPACITY. capacity Calc { def add(a : int, b : int) : int } */
+    private SyntaxTree.CapacityDecl parseCapacity() {
+        throw notImplemented("Membre 4", "capacity");
+    }
+
+    /** Le token courant est SKILL. skill BasicCalc implements Calc { ... } */
+    private SyntaxTree.SkillDecl parseSkill() {
+        throw notImplemented("Membre 4", "skill");
+    }
+
+    /** Le token courant est SETSKILL. setSkill(new BasicCalc()) */
+    private SyntaxTree.Statement parseSetSkill() {
+        throw notImplemented("Membre 4", "setSkill");
+    }
 
     // =====================================================================================
     //  OUTILS COMMUNS (lecture des tokens, erreurs, mode panique)
