@@ -1,7 +1,9 @@
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Analyse sémantique.
@@ -545,12 +547,12 @@ public final class Semantic {
         checkBlock(node.body(), scope);
     }
 
-    /** La condition d'un if / while doit être un boolean (if (1) {...} est refusé). */
+    /** La condition d'un if / while, ou la garde d'un handler, doit être un boolean (if (1) {...} est refusé). */
     private void checkCondition(SyntaxTree.Expression condition, String keyword, SymbolTable scope) {
         SyntaxTree.TypeRef type = typeOf(condition, scope);
         if (requireValue(type, condition) && type != null && !Types.isBoolean(type)) {
             diag.report(Diagnostics.Code.TYPE_MISMATCH, condition.line(), condition.column(),
-                    "la condition d'un " + keyword + " doit être un boolean (trouvé " + type + ")");
+                    (keyword.equals("garde") ? "la garde" : "la condition d'un " + keyword) + " doit être un boolean (trouvé " + type + ")");
         }
     }
 
@@ -839,12 +841,41 @@ public final class Semantic {
 
     /** Au plus un handler par événement et par agent. */
     private void checkEventHandlers(SyntaxTree.AgentNode agent) {
-        // TODO Membre 3
+        Set<String> handled = new HashSet<>();
+        for (SyntaxTree.Node member : agent.members()) {
+            if (member instanceof SyntaxTree.EventHandler) {
+                String event = ((SyntaxTree.EventHandler) member).eventName();
+                if (!handled.add(event)) { // add renvoie false si le nom est déjà dans l'ensemble
+                    diag.report(Diagnostics.Code.DUPLICATE_HANDLER, member.line(), member.column(),
+                            "on " + event + " est déclaré plusieurs fois dans l'agent " + agent.name());
+                }
+            }
+        }
+        // def on_Ping() et on Ping donneraient deux méthodes Python du même nom
+        for (SyntaxTree.Node member : agent.members()) {
+            if (member instanceof SyntaxTree.MethodDecl) {
+                String name = ((SyntaxTree.MethodDecl) member).name();
+                if (name.startsWith("on_") && handled.contains(name.substring(3))) {
+                    diag.report(Diagnostics.Code.DUPLICATE_DECLARATION, member.line(), member.column(),
+                            "le nom " + name + " est déjà pris par on " + name.substring(3));
+                }
+            }
+        }
     }
 
     /** on Ping [garde] { ... } : l'événement existe, la garde est un boolean, le corps est correct. */
     private void checkEventHandler(SyntaxTree.EventHandler handler, SymbolTable agentScope) {
-        // TODO Membre 3
+        currentEvent = events.get(handler.eventName());
+        if (currentEvent == null) {
+            diag.report(Diagnostics.Code.UNKNOWN_SYMBOL, handler.line(), handler.column(),
+                    "événement inconnu : " + handler.eventName());
+            return;
+        }
+        if (handler.guard() != null) {
+            checkCondition(handler.guard(), "garde", agentScope);
+        }
+        checkBlock(handler.body(), agentScope);
+        currentEvent = null; // occurrence.x n'existe plus après le handler
     }
 
     /** Déclare la capacité ; remplit capacities. */

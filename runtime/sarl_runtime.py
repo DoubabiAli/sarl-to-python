@@ -11,6 +11,7 @@ Le cycle de vie est réparti entre les membres :
   - Runtime.spawn (Membre 2, sarl_spawn.py)      : créer l'agent et le démarrer
   - start         (Membre 3, sarl_initialize.py) : appeler on_initialize une fois
   - Runtime.stop  (Membre 4, sarl_destroy.py)    : appeler on_destroy une fois et arrêter l'agent
+  - Runtime.emit / run (Membre 3, sarl_events.py) : mettre un événement en file, puis le distribuer
 
 Utilisation (facultative : le prof n'exige pas l'exécution) :
     from sarl_spawn import Runtime
@@ -42,3 +43,7 @@ class Agent:
         """Traduction de info(...) de SARL."""
         print(message)
 
+
+
+class Event:
+    """Classe de base des événements générés (event en SARL)."""

@@ -614,7 +614,17 @@ public final class PythonGenerator {
 
     /** def on_Ping(self, occurrence): avec le corps sous un if s'il y a une garde. */
     private void generateEventHandler(SyntaxTree.EventHandler handler) {
-        // TODO Membre 3
+        line("def on_" + handler.eventName() + "(self, occurrence):");
+        indent++;
+        if (handler.guard() == null) {
+            generateBlock(handler.body());
+        } else {
+            line("if " + expression(handler.guard()) + ":");
+            indent++;
+            generateBlock(handler.body());
+            indent--;
+        }
+        indent--;
     }
 
     /** class BasicCalc(Skill): avec capacity = "Calc" puis les fonctions. */

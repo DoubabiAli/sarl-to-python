@@ -17,6 +17,7 @@ langage sont entre guillemets quand ils pourraient être confondus : `"["`, `"{"
 <membre>      -> uses identifiant { , identifiant }
                | on Initialize <bloc>
                | on Destroy [ "[" <booleen> "]" ] <bloc>
+               | on identifiant [ "[" <expression> "]" ] <bloc>      (niveau 4 : on Ping [garde])
                | <declaration>                          (un champ de l'agent)
                | <methode>
 <methode>     -> def identifiant "(" [ <parametre> { , <parametre> } ] ")" [ : <type> ] <bloc>
@@ -77,7 +78,7 @@ Une règle par niveau de priorité, de la plus faible à la plus forte :
 
 ## 4. Choisir une règle avec un seul token
 
-- **Factorisation à gauche.** `on Initialize` et `on Destroy` commencent par `on` : `parseMember()` lit `on`, puis
+- **Factorisation à gauche.** `on Initialize`, `on Destroy` et `on Ping` commencent par `on` : `parseMember()` lit `on`, puis
   regarde le token suivant. `x = 1`, `f(1)` et `l.add(1)` commencent par un nom : `parseIdStatement()` lit la partie
   commune, puis `=` décide. `#{1}` et `#{"a" -> 1}` : `parseCollectionLiteral()` lit la première expression, puis
   `->` décide.
@@ -101,6 +102,8 @@ Après une erreur, le Parser saute les tokens jusqu'à un ensemble de synchronis
 
 - niveau 1 : `agent`, `uses`, `on`, `Initialize`, `Destroy`, `info`, `spawn`, `typeof`, `killMe`, `true`, `false` ;
 - niveau 2 : `var`, `val`, `def`, `if`, `else`, `while`, `return`, `new`, `import`, `this`.
+
+- niveau 4 : `event`, `emit`, `occurrence`, `capacity`, `skill`, `implements`, `setSkill`.
 
 Les noms de types (`int`, `String`, `List`...) sont de simples identifiants.
 

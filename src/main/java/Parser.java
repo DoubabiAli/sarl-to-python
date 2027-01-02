@@ -937,7 +937,14 @@ public final class Parser {
 
     /** « on » est consommé ; le token courant est le nom de l'événement. on Ping [garde] { ... } */
     private SyntaxTree.Node parseEventHandler(Token on) {
-        throw notImplemented("Membre 3", "on Evenement");
+        Token name = advance(); // le nom de l'événement
+        SyntaxTree.Expression guard = null;
+        if (match(Tag.LBRACKET)) {
+            guard = parseExpression();
+            expect(Tag.RBRACKET, Diagnostics.Code.SYNTAX_ERROR, "']' attendu après la garde");
+        }
+        List<SyntaxTree.Statement> body = parseBlock();
+        return new SyntaxTree.EventHandler(name.lexeme(), guard, body, on.line(), on.column());
     }
 
     /** Le token courant est CAPACITY. capacity Calc { def add(a : int, b : int) : int } */

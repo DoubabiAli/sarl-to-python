@@ -4,12 +4,14 @@
 from sarl_runtime import Agent
 from sarl_initialize import start
 from sarl_destroy import stop_agent
+from sarl_events import run_events
 
 
 class Runtime:
 
     def __init__(self):
         self.agents = []
+        self.events = []  # file des événements émis, pas encore distribués
 
     def spawn(self, agent_type, *args, spawner=None):
 
@@ -36,3 +38,10 @@ class Runtime:
     # IA : ajouté avec l'aide de Claude lors de la fin du niveau 1
     def stop(self, agent):
         return stop_agent(self, agent)
+
+    # MEMBRE 3 (niveau 4) : emit(new Ping(1)) -> self.runtime.emit(Ping(1)) (voir sarl_events.py)
+    def emit(self, event):
+        self.events.append(event)
+
+    def run(self, max_events=1000):
+        run_events(self, max_events)
