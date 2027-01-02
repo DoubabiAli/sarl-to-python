@@ -3,7 +3,8 @@
 Utilisation (depuis le dossier du projet) :
     python runtime/run.py generated/Integration.py ParentAgent
 
-Crée un Runtime, lance l'agent demandé (spawn de l'agent racine), puis arrête tous les agents
+Crée un Runtime, lance l'agent demandé (spawn de l'agent racine), distribue les événements émis,
+puis arrête tous les agents
 encore vivants (leur on Destroy est appelé une fois).
 
 IA : écrit avec l'aide de Claude, relu par le groupe.
@@ -28,6 +29,7 @@ def main(argv):
 
     runtime = Runtime()
     runtime.spawn(getattr(module, agent_name))
+    runtime.run()  # distribue les événements émis
     for agent in list(runtime.agents):
         runtime.stop(agent)
     return 0

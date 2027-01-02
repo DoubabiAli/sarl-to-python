@@ -81,6 +81,12 @@ public static final class InitializeNode extends Located {
 | `NewObject(type, arguments)` | `new ArrayList<Integer>()` | Membres 3 et 4 |
 | `MapLiteral(entries)`, `MapEntry(key, value)` | `#{"a" -> 1}` | Membre 4 |
 
+### Niveau 4
+
+| Nœud | Contenu | Utilisé par |
+|---|---|---|
+| `EventHandler(eventName, guard, body)` | `on Ping [garde] { }` ; `guard` vaut `null` sans garde | Membre 3 |
+
 Les parenthèses n'ont pas de nœud : `(1 + 2) * 3` est un `BinaryOp "*"` dont la partie gauche est un
 `BinaryOp "+"`. C'est la **forme** de l'arbre qui garde l'ordre du calcul.
 

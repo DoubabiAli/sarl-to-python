@@ -16,7 +16,7 @@ IA : paragraphes 1 à 4 rédigés avec l'aide de Claude, à relire par le groupe
 | `val a = if (c) { 1 } else { 2 }` | déclarer `var a : int`, puis un `if` avec deux affectations |
 | `l.size` sans parenthèses | `l.size()` |
 | `#[]`, `#{}` vides | `new ArrayList<T>()`, `new HashSet<T>()`, `new HashMap<K, V>()` |
-| `on MonEvenement { }`, `event`, `skill`, `behavior`, `capacity` | étape suivante du projet |
+| `behavior`, `space` | pas d'équivalent |
 | `on Initialize [garde]`, `on Destroy [x > 0]` | seulement `on Destroy [true]` ou `[false]` |
 | `uses` autre que `Lifecycle` / `Logging` | |
 
@@ -25,6 +25,11 @@ inconnus du Lexer).
 
 Il faut un espace entre `>` et `=` dans `var l : List<Integer> = ...` : collés, le Lexer lit l'opérateur `>=` (plus
 long lexème) et le Parser signale une erreur.
+
+**Handlers d'événements (niveau 4, Membre 3).** Un seul `on Ping` par agent : un deuxième donne `DUPLICATE_HANDLER` (SARL en
+accepte plusieurs ; écrire un `if` dans le handler). Événement non déclaré : `UNKNOWN_SYMBOL`. Garde non booléenne :
+`TYPE_MISMATCH`. Méthode `def on_Ping()` en plus du handler : `DUPLICATE_DECLARATION`, car les deux auraient le même nom en
+Python. À l'exécution, les événements passent par une file : ils arrivent après la fin du handler qui les émet.
 
 ## 2. Types et valeurs
 

@@ -116,6 +116,13 @@ class ParentAgent(Agent):
 | `m.put(k, v)`, `m.get(k)`, `m.containsKey(k)` | `m[k] = v`, `m.get(k)`, `(k in m)` | `generateMapStatement`, `generateMapCall` | Membre 4 |
 | `import java.util.List` | rien | | Membre 4 |
 
+### Niveau 4
+
+| Élément SARL | Python | Méthode | Qui |
+|---|---|---|---|
+| `on Ping { ... }` | `def on_Ping(self, occurrence):` | `generateEventHandler` | Membre 3 |
+| `on Ping [garde] { ... }` | la même méthode, avec le corps sous `if garde:` | `generateEventHandler` | Membre 3 |
+
 **Pourquoi les champs sont dans `__init__`.** Écrit au niveau de la classe, `l = []` serait **une seule** liste
 partagée par tous les agents : un `add` chez l'un se verrait chez les autres.
 
